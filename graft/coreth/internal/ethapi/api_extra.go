@@ -210,3 +210,49 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 	}
 	return out, nil
 }
+
+// SimulateAndSendRawTransaction decodes a signed raw tx, eth_calls it against tip
+// (same state rules as eth_call), and only submits to the txpool if simulation succeeds.
+// Cuts one RTT vs separate eth_call + eth_sendRawTransaction for liquidators.
+//
+// RPC method: eth_simulateAndSendRawTransaction
+func (s *TransactionAPI) SimulateAndSendRawTransaction(ctx context.Context, input hexutil.Bytes) (common.Hash, error) {
+	tx := new(types.Transaction)
+	if err := tx.UnmarshalBinary(input); err != nil {
+		return common.Hash{}, err
+	}
+	from, err := types.Sender(types.LatestSignerForChainID(tx.ChainId()), tx)
+	if err != nil {
+		return common.Hash{}, fmt.Errorf("invalid sender: %w", err)
+	}
+	to := tx.To()
+	gas := hexutil.Uint64(tx.Gas())
+	value := (*hexutil.Big)(tx.Value())
+	nonce := hexutil.Uint64(tx.Nonce())
+	data := hexutil.Bytes(tx.Data())
+	args := TransactionArgs{
+		From:  &from,
+		To:    to,
+		Gas:   &gas,
+		Value: value,
+		Nonce: &nonce,
+		Data:  &data,
+	}
+	if tx.GasPrice() != nil {
+		gp := (*hexutil.Big)(tx.GasPrice())
+		args.GasPrice = gp
+	}
+	latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
+	res, err := DoCall(ctx, s.b, args, latest, nil, nil, s.b.RPCEVMTimeout(), s.b.RPCGasCap())
+	if err != nil {
+		return common.Hash{}, fmt.Errorf("simulation failed: %w", err)
+	}
+	if len(res.Revert()) > 0 {
+		return common.Hash{}, newRevertError(res.Revert())
+	}
+	if res.Err != nil {
+		return common.Hash{}, fmt.Errorf("simulation failed: %w", res.Err)
+	}
+	return SubmitTransaction(ctx, s.b, tx)
+}
+

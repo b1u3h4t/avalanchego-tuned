@@ -391,12 +391,12 @@ func (b *EthAPIBackend) SendTx(ctx context.Context, signedTx *types.Transaction)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// Local RPC submissions are marked local=true for preferential txpool treatment.
 	if err := b.eth.txPool.Add([]*types.Transaction{signedTx}, true, false)[0]; err != nil {
 		return err
 	}
 
-	// We only enqueue transactions for push gossip if they were submitted over the RPC and
-	// added to the mempool.
+	// Push-gossip immediately so peers see liquidator txs with minimal delay.
 	b.eth.gossiper.Add(signedTx)
 	return nil
 }
