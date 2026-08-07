@@ -50,3 +50,18 @@ func TestCallManyEmptyInput(t *testing.T) {
 	}
 	_ = common.Address{}
 }
+
+func TestCallManyOptionsJSON(t *testing.T) {
+	opts := CallManyOptions{PersistState: true}
+	b, err := json.Marshal(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]interface{}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m["persistState"] != true {
+		t.Fatalf("persistState: %v in %s", m["persistState"], b)
+	}
+}

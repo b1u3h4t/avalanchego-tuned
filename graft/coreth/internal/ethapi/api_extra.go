@@ -143,12 +143,26 @@ type CallManyResult struct {
 	Error      string        `json:"error,omitempty"`
 }
 
+// CallManyOptions controls eth_callMany state handling across items.
+type CallManyOptions struct {
+	// PersistState keeps successful call mutations for subsequent items (no
+	// Revert). Used to simulate "apply OCR feed tx, then HF scan" in one RPC.
+	// Failed/reverted items are still rolled back via Snapshot.
+	PersistState bool `json:"persistState"`
+}
+
 // CallMany executes many eth_calls against a single StateDB open.
-// Sequential Snapshot/Revert keeps originStorage warm across items — large win
-// when callers batch ThinPool chunks that touch overlapping Aave storage slots.
+//
+// Default (persistState=false / opts nil): Snapshot/Revert between items so
+// originStorage stays warm while each call is isolated — large win for ThinPool
+// HF batches that touch overlapping Aave slots.
+//
+// persistState=true: successful calls keep state mutations so later items see
+// prior side effects (e.g. Chainlink transmit then batchGetUnderwaterUsers).
 //
 // RPC method: eth_callMany
-func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, blockNrOrHash *rpc.BlockNumberOrHash) ([]CallManyResult, error) {
+// Optional 3rd arg: CallManyOptions (omitempty for older clients).
+func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, blockNrOrHash *rpc.BlockNumberOrHash, opts *CallManyOptions) ([]CallManyResult, error) {
 	if len(calls) == 0 {
 		return []CallManyResult{}, nil
 	}
@@ -156,6 +170,7 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 		latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
 		blockNrOrHash = &latest
 	}
+	persist := opts != nil && opts.PersistState
 
 	var (
 		stateDB *state.StateDB
@@ -193,7 +208,17 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 		}
 		snap := stateDB.Snapshot()
 		res, callErr := doCall(ctx, s.b, calls[i], stateDB, header, nil, nil, timeout, gasCap)
-		stateDB.RevertToSnapshot(snap)
+		failed := callErr != nil
+		if !failed && res != nil {
+			if len(res.Revert()) > 0 || res.Err != nil {
+				failed = true
+			}
+		}
+		if !persist || failed {
+			stateDB.RevertToSnapshot(snap)
+		}
+		// persist && !failed: keep mutations for subsequent items
+
 		if callErr != nil {
 			out[i].Error = callErr.Error()
 			continue
