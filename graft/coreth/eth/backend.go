@@ -282,6 +282,7 @@ func New(
 		allowUnfinalizedQueries:    config.AllowUnfinalizedQueries,
 		historicalProofQueryWindow: config.HistoricalProofQueryWindow,
 		eth:                        eth,
+		tipState:                   newTipStatePool(defaultTipStatePoolSize, defaultTipRootLRU),
 	}
 	if config.Pruning {
 		eth.APIBackend.historicalProofQueryWindow = config.StateHistory

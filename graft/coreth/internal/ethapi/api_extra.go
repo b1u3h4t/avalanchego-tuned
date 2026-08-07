@@ -10,6 +10,8 @@ import (
 
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/common/hexutil"
+	"github.com/ava-labs/libevm/core/state"
+	"github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/libevm/rlp"
 
 	"github.com/ava-labs/avalanchego/graft/coreth/core"
@@ -133,4 +135,78 @@ func (s *BlockChainAPI) stateQueryBlockNumberAllowed(blockNumOrHash rpc.BlockNum
 	}
 	return fmt.Errorf("block number %d is before the oldest allowed block number %d (window of %d blocks)",
 		number, oldestAllowed, queryWindow)
+}
+
+// CallManyResult is one eth_callMany item.
+type CallManyResult struct {
+	ReturnData hexutil.Bytes `json:"returnData,omitempty"`
+	Error      string        `json:"error,omitempty"`
+}
+
+// CallMany executes many eth_calls against a single StateDB open.
+// Sequential Snapshot/Revert keeps originStorage warm across items — large win
+// when callers batch ThinPool chunks that touch overlapping Aave storage slots.
+//
+// RPC method: eth_callMany
+func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, blockNrOrHash *rpc.BlockNumberOrHash) ([]CallManyResult, error) {
+	if len(calls) == 0 {
+		return []CallManyResult{}, nil
+	}
+	if blockNrOrHash == nil {
+		latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
+		blockNrOrHash = &latest
+	}
+
+	var (
+		stateDB *state.StateDB
+		header  *types.Header
+		err     error
+	)
+	if tipper, ok := s.b.(interface {
+		StateForCall(context.Context, rpc.BlockNumberOrHash) (*state.StateDB, *types.Header, error)
+	}); ok {
+		stateDB, header, err = tipper.StateForCall(ctx, *blockNrOrHash)
+	} else {
+		stateDB, header, err = s.b.StateAndHeaderByNumberOrHash(ctx, *blockNrOrHash)
+	}
+	if stateDB == nil || err != nil {
+		return nil, err
+	}
+	if releaser, ok := s.b.(interface {
+		ReleaseCallState(*types.Header, *state.StateDB)
+	}); ok {
+		defer releaser.ReleaseCallState(header, stateDB)
+	}
+
+	timeout := s.b.RPCEVMTimeout()
+	gasCap := s.b.RPCGasCap()
+	out := make([]CallManyResult, len(calls))
+	// Prefetch once for shared Aave accounts; per-item user lists inside doCall path via DoCall.
+	if prefetcher, ok := s.b.(interface {
+		PrefetchCallState(*state.StateDB, *common.Address, []byte)
+	}); ok && len(calls) > 0 {
+		prefetcher.PrefetchCallState(stateDB, calls[0].To, calls[0].data())
+	}
+	for i := range calls {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		snap := stateDB.Snapshot()
+		res, callErr := doCall(ctx, s.b, calls[i], stateDB, header, nil, nil, timeout, gasCap)
+		stateDB.RevertToSnapshot(snap)
+		if callErr != nil {
+			out[i].Error = callErr.Error()
+			continue
+		}
+		if len(res.Revert()) > 0 {
+			out[i].Error = newRevertError(res.Revert()).Error()
+			continue
+		}
+		if res.Err != nil {
+			out[i].Error = res.Err.Error()
+			continue
+		}
+		out[i].ReturnData = res.Return()
+	}
+	return out, nil
 }

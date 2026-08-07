@@ -66,6 +66,9 @@ type EthAPIBackend struct {
 	// historicalProofQueryWindow is the number of blocks before the last accepted block to be accepted for
 	// state queries when running archive mode.
 	historicalProofQueryWindow uint64
+
+	// tipState reuses tip StateDBs across eth_call so storage caches stay warm.
+	tipState *tipStatePool
 }
 
 // ChainConfig returns the active chain configuration.
@@ -260,6 +263,40 @@ func (b *EthAPIBackend) StateAndHeaderByNumber(ctx context.Context, number rpc.B
 		return nil, nil, err
 	}
 	return stateDb, header, nil
+}
+
+// StateForCall returns tip state from the shared pool when querying accepted/latest,
+// so eth_call can reuse warmed storage caches. Historical queries use StateAt.
+func (b *EthAPIBackend) StateForCall(ctx context.Context, blockNrOrHash rpc.BlockNumberOrHash) (*state.StateDB, *types.Header, error) {
+	if blockNr, ok := blockNrOrHash.Number(); ok && blockNr.IsAccepted() {
+		header, err := b.HeaderByNumber(ctx, blockNr)
+		if err != nil {
+			return nil, nil, err
+		}
+		if header == nil {
+			return nil, nil, errors.New("header not found")
+		}
+		stateDb, err := b.tipState.borrow(b.eth.BlockChain(), header)
+		if err != nil {
+			return nil, nil, err
+		}
+		return stateDb, header, nil
+	}
+	return b.StateAndHeaderByNumberOrHash(ctx, blockNrOrHash)
+}
+
+// ReleaseCallState returns a tip StateDB to the pool after eth_call (no-op if not pooled).
+func (b *EthAPIBackend) ReleaseCallState(header *types.Header, stateDb *state.StateDB) {
+	if header == nil || stateDb == nil || b.tipState == nil {
+		return
+	}
+	b.tipState.release(header.Root, stateDb)
+}
+
+// PrefetchCallState warms Aave/ThinPool accounts before eth_call EVM execution.
+// Does not affect SendTx / block production.
+func (b *EthAPIBackend) PrefetchCallState(stateDb *state.StateDB, to *common.Address, data []byte) {
+	PrefetchCallTarget(stateDb, to, data)
 }
 
 func (b *EthAPIBackend) StateAndHeaderByNumberOrHash(ctx context.Context, blockNrOrHash rpc.BlockNumberOrHash) (*state.StateDB, *types.Header, error) {

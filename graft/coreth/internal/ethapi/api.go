@@ -1132,10 +1132,36 @@ func doCall(ctx context.Context, b Backend, args TransactionArgs, state *state.S
 func DoCall(ctx context.Context, b Backend, args TransactionArgs, blockNrOrHash rpc.BlockNumberOrHash, overrides *StateOverride, blockOverrides *BlockOverrides, timeout time.Duration, globalGasCap uint64) (*core.ExecutionResult, error) {
 	defer func(start time.Time) { log.Debug("Executing EVM call finished", "runtime", time.Since(start)) }(time.Now())
 
-	state, header, err := b.StateAndHeaderByNumberOrHash(ctx, blockNrOrHash)
-	if state == nil || err != nil {
+	var (
+		statedb *state.StateDB
+		header  *types.Header
+		err     error
+	)
+	if tipper, ok := b.(interface {
+		StateForCall(context.Context, rpc.BlockNumberOrHash) (*state.StateDB, *types.Header, error)
+	}); ok {
+		statedb, header, err = tipper.StateForCall(ctx, blockNrOrHash)
+	} else {
+		statedb, header, err = b.StateAndHeaderByNumberOrHash(ctx, blockNrOrHash)
+	}
+	if statedb == nil || err != nil {
 		return nil, err
 	}
+	// Return tip StateDB to the shared pool (EthAPIBackend); no-op for other backends.
+	if releaser, ok := b.(interface {
+		ReleaseCallState(*types.Header, *state.StateDB)
+	}); ok {
+		defer releaser.ReleaseCallState(header, statedb)
+	}
+	// Warm Aave/ThinPool accounts before Snapshot so Revert keeps the warm base.
+	if prefetcher, ok := b.(interface {
+		PrefetchCallState(*state.StateDB, *common.Address, []byte)
+	}); ok {
+		prefetcher.PrefetchCallState(statedb, args.To, args.data())
+	}
+	// Isolate mutations (nonce/gas accounting) while keeping warmed originStorage.
+	snap := statedb.Snapshot()
+	defer statedb.RevertToSnapshot(snap)
 
 	// If the request is for the pending block, override the block timestamp, number, and estimated
 	// base fee, so that the check runs as if it were run on a newly generated block.
@@ -1155,7 +1181,7 @@ func DoCall(ctx context.Context, b Backend, args TransactionArgs, blockNrOrHash 
 		header.BaseFee = estimatedBaseFee
 	}
 
-	return doCall(ctx, b, args, state, header, overrides, blockOverrides, timeout, globalGasCap)
+	return doCall(ctx, b, args, statedb, header, overrides, blockOverrides, timeout, globalGasCap)
 }
 
 // Call executes the given transaction on the state for the given block number.
