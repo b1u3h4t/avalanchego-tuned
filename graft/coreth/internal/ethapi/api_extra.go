@@ -15,6 +15,7 @@ import (
 	"github.com/ava-labs/libevm/rlp"
 
 	"github.com/ava-labs/avalanchego/graft/coreth/core"
+	"github.com/ava-labs/avalanchego/graft/coreth/ocrpending"
 	"github.com/ava-labs/avalanchego/graft/coreth/params"
 	"github.com/ava-labs/avalanchego/graft/evm/rpc"
 )
@@ -279,5 +280,14 @@ func (s *TransactionAPI) SimulateAndSendRawTransaction(ctx context.Context, inpu
 		return common.Hash{}, fmt.Errorf("simulation failed: %w", res.Err)
 	}
 	return SubmitTransaction(ctx, s.b, tx)
+}
+
+// PollOcrMempool drains OCR2-looking txs observed entering the local mempool
+// via gossip (forward/updateAnswer). Use this instead of eth_getBlockByNumber("pending")
+// on Avalanche — "pending" is aliased to tip and will not show unconfirmed txs.
+//
+// RPC method: eth_pollOcrMempool
+func (s *TransactionAPI) PollOcrMempool(context.Context) []ocrpending.View {
+	return ocrpending.PollViews()
 }
 

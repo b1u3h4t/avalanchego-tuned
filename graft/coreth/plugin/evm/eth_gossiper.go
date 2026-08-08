@@ -18,6 +18,7 @@ import (
 	"github.com/ava-labs/avalanchego/graft/coreth/core"
 	"github.com/ava-labs/avalanchego/graft/coreth/core/txpool"
 	"github.com/ava-labs/avalanchego/graft/coreth/eth"
+	"github.com/ava-labs/avalanchego/graft/coreth/ocrpending"
 	"github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/config"
 	"github.com/ava-labs/avalanchego/ids"
 	"github.com/ava-labs/avalanchego/network/p2p/gossip"
@@ -93,6 +94,7 @@ func (g *GossipEthTxPool) Subscribe(ctx context.Context) {
 			g.lock.Lock()
 			optimalElements := (g.mempool.PendingSize(txpool.PendingFilter{}) + len(pendingTxs.Txs)) * config.TxGossipBloomChurnMultiplier
 			for _, pendingTx := range pendingTxs.Txs {
+				ocrpending.Note(pendingTx, ethcommon.Address{})
 				tx := &GossipEthTx{Tx: pendingTx}
 				g.bloom.Add(tx)
 				reset, err := gossip.ResetBloomFilterIfNeeded(g.bloom, optimalElements)
@@ -118,6 +120,8 @@ func (g *GossipEthTxPool) Subscribe(ctx context.Context) {
 // Add enqueues the transaction to the mempool. Subscribe should be called
 // to receive an event if tx is actually added to the mempool or not.
 func (g *GossipEthTxPool) Add(tx *GossipEthTx) error {
+	// Capture OCR candidates as soon as gossip delivers them (before tip inclusion).
+	ocrpending.Note(tx.Tx, ethcommon.Address{})
 	return g.mempool.Add([]*types.Transaction{tx.Tx}, false, false)[0]
 }
 
@@ -176,4 +180,8 @@ func (e *EthPushGossiper) Add(tx *types.Transaction) {
 		return
 	}
 	ethTxPushGossiper.Add(&GossipEthTx{tx})
+	// Flush immediately so liquidator txs don't wait for PushGossipFrequency (~100ms).
+	if err := ethTxPushGossiper.Gossip(context.Background()); err != nil {
+		log.Debug("eth push gossip flush failed", "err", err)
+	}
 }
