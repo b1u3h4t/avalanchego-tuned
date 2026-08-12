@@ -15,6 +15,7 @@ import (
 	"github.com/ava-labs/libevm/rlp"
 
 	"github.com/ava-labs/avalanchego/graft/coreth/core"
+	"github.com/ava-labs/avalanchego/graft/coreth/liqpending"
 	"github.com/ava-labs/avalanchego/graft/coreth/ocrpending"
 	"github.com/ava-labs/avalanchego/graft/coreth/params"
 	"github.com/ava-labs/avalanchego/graft/evm/rpc"
@@ -289,5 +290,13 @@ func (s *TransactionAPI) SimulateAndSendRawTransaction(ctx context.Context, inpu
 // RPC method: eth_pollOcrMempool
 func (s *TransactionAPI) PollOcrMempool(context.Context) []ocrpending.View {
 	return ocrpending.PollViews()
+}
+
+// PollLiqMempool drains competitor Aave liquidator txs observed entering the local
+// mempool via gossip (elite 0x4acb / COMP 0x5f30 contracts). Used for gas+1 frontrun.
+//
+// RPC method: eth_pollLiqMempool
+func (s *TransactionAPI) PollLiqMempool(context.Context) []liqpending.View {
+	return liqpending.PollViews()
 }
 
