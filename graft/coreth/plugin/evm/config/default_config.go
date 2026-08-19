@@ -52,14 +52,20 @@ func NewDefaultConfig() Config {
 		ContinuousProfilerFrequency: timeToDuration(15 * time.Minute),
 		ContinuousProfilerMaxFiles:  5,
 		// Prefer high-stake validators for local SendTx propagation (Δ1 races).
-		PushGossipPercentStake:    1.0,
-		PushGossipNumValidators:   200,
-		PushGossipNumPeers:        20,
-		PushRegossipNumValidators: 50,
-		PushRegossipNumPeers:      10,
-		PushGossipFrequency:       timeToDuration(20 * time.Millisecond),
-		PullGossipFrequency:       timeToDuration(200 * time.Millisecond),
-		RegossipFrequency:         timeToDuration(5 * time.Second),
+		// Larger non-validator + peer fanout improves inbound reachability for
+		// API nodes that only receive push (stock peers may still use smaller
+		// fanout until upgraded).
+		PushGossipPercentStake:       1.0,
+		PushGossipNumValidators:      200,
+		PushGossipNumNonValidators:   80,
+		PushGossipNumPeers:           100,
+		PushRegossipNumValidators:    50,
+		PushRegossipNumNonValidators: 20,
+		PushRegossipNumPeers:         40,
+		PushGossipFrequency:          timeToDuration(20 * time.Millisecond),
+		PullGossipFrequency:          timeToDuration(200 * time.Millisecond),
+		RegossipFrequency:            timeToDuration(5 * time.Second),
+		PullGossipAsNonValidator:     true,
 		// Default size (MB) for the offline pruner to use
 		OfflinePruningBloomFilterSize:   uint64(512),
 		LogLevel:                        "info",

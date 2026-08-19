@@ -103,15 +103,18 @@ type Config struct {
 	KeystoreInsecureUnlockAllowed bool   `json:"keystore-insecure-unlock-allowed"`
 
 	// Gossip Settings
-	PushGossipPercentStake    float64          `json:"push-gossip-percent-stake"`
-	PushGossipNumValidators   int              `json:"push-gossip-num-validators"`
-	PushGossipNumPeers        int              `json:"push-gossip-num-peers"`
-	PushRegossipNumValidators int              `json:"push-regossip-num-validators"`
-	PushRegossipNumPeers      int              `json:"push-regossip-num-peers"`
-	PushGossipFrequency       Duration         `json:"push-gossip-frequency"`
-	PullGossipFrequency       Duration         `json:"pull-gossip-frequency"`
-	RegossipFrequency         Duration         `json:"regossip-frequency"`
-	PriorityRegossipAddresses []common.Address `json:"priority-regossip-addresses"`
+	PushGossipPercentStake       float64          `json:"push-gossip-percent-stake"`
+	PushGossipNumValidators      int              `json:"push-gossip-num-validators"`
+	PushGossipNumNonValidators   int              `json:"push-gossip-num-non-validators"`
+	PushGossipNumPeers           int              `json:"push-gossip-num-peers"`
+	PushRegossipNumValidators    int              `json:"push-regossip-num-validators"`
+	PushRegossipNumNonValidators int              `json:"push-regossip-num-non-validators"`
+	PushRegossipNumPeers         int              `json:"push-regossip-num-peers"`
+	PushGossipFrequency          Duration         `json:"push-gossip-frequency"`
+	PullGossipFrequency          Duration         `json:"pull-gossip-frequency"`
+	RegossipFrequency            Duration         `json:"regossip-frequency"`
+	PullGossipAsNonValidator     bool             `json:"pull-gossip-as-non-validator"`
+	PriorityRegossipAddresses    []common.Address `json:"priority-regossip-addresses"`
 
 	// Log
 	LogLevel      string `json:"log-level"`

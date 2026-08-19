@@ -39,6 +39,15 @@ type SystemConfig struct {
 
 	DiscardedPushCacheSize int           // Defaults to 16,384
 	RegossipPeriod         time.Duration // Defaults to 30 seconds
+
+	// AllowNonValidatorPull lets non-validators initiate pull gossip and
+	// serves throttled AppRequest responses to non-validators. When false
+	// (default), pull initiation is wrapped in ValidatorGossiper and
+	// AppRequest is validator-only — matching historical Avalanche behavior.
+	//
+	// Note: inbound pull only succeeds against peers that also allow
+	// non-validator AppRequests (same flag / upgraded binary).
+	AllowNonValidatorPull bool
 }
 
 func (c *SystemConfig) setDefaults() {
@@ -94,7 +103,7 @@ func NewSystem[T Gossipable](
 	c SystemConfig,
 ) (
 	p2p.Handler,
-	*ValidatorGossiper,
+	Gossiper,
 	*PushGossiper[T],
 	error,
 ) {
@@ -132,8 +141,9 @@ func NewSystem[T Gossipable](
 		c.Log,
 	)
 
-	// Pull requests are filtered by validators and are throttled to prevent
-	// spamming. Push messages are not filtered.
+	// Pull requests are throttled to prevent spamming. By default only
+	// validators may AppRequest; AllowNonValidatorPull serves throttled
+	// responses to non-validators too. Push AppGossip is never filtered.
 	type (
 		appRequester interface {
 			AppRequest(context.Context, ids.NodeID, time.Time, []byte) ([]byte, *common.AppError)
@@ -142,16 +152,25 @@ func NewSystem[T Gossipable](
 			AppGossip(context.Context, ids.NodeID, []byte)
 		}
 	)
+	var requester appRequester = validatorOnlyHandler
+	if c.AllowNonValidatorPull {
+		requester = throttledHandler
+	}
 	gossipHandler := struct {
 		appRequester
 		appGossiper
 	}{
-		appRequester: validatorOnlyHandler,
+		appRequester: requester,
 		appGossiper:  handler,
 	}
 
 	client := network.NewClient(c.HandlerID, validatorPeers)
-	const pollSize = 1
+	pollSize := 1
+	if c.AllowNonValidatorPull {
+		// API / liquidator nodes: sample a few validators per cycle to
+		// improve odds of catching short-lived mempool txs (e.g. OCR).
+		pollSize = 3
+	}
 	pullGossiper := NewPullGossiper[T](
 		c.Log,
 		marshaller,
@@ -160,10 +179,13 @@ func NewSystem[T Gossipable](
 		metrics,
 		pollSize,
 	)
-	pullGossiperWhenValidator := &ValidatorGossiper{
-		Gossiper:   pullGossiper,
-		NodeID:     nodeID,
-		Validators: validatorPeers,
+	var pull Gossiper = pullGossiper
+	if !c.AllowNonValidatorPull {
+		pull = &ValidatorGossiper{
+			Gossiper:   pullGossiper,
+			NodeID:     nodeID,
+			Validators: validatorPeers,
+		}
 	}
 
 	pushGossiper, err := NewPushGossiper(
@@ -181,5 +203,5 @@ func NewSystem[T Gossipable](
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return gossipHandler, pullGossiperWhenValidator, pushGossiper, nil
+	return gossipHandler, pull, pushGossiper, nil
 }

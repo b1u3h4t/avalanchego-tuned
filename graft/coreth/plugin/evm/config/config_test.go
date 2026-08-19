@@ -154,12 +154,33 @@ func TestGetConfig(t *testing.T) {
 			},
 		},
 		{
+			name: "eth tx gossip fanout + non-validator pull",
+			configJSON: []byte(`{
+				"push-gossip-num-peers": 100,
+				"push-gossip-num-non-validators": 80,
+				"push-regossip-num-peers": 40,
+				"push-regossip-num-non-validators": 20,
+				"pull-gossip-as-non-validator": true
+			}`),
+			networkID: constants.TestnetID,
+			expected: func(t *testing.T, config Config) {
+				require.Equal(t, 100, config.PushGossipNumPeers)
+				require.Equal(t, 80, config.PushGossipNumNonValidators)
+				require.Equal(t, 40, config.PushRegossipNumPeers)
+				require.Equal(t, 20, config.PushRegossipNumNonValidators)
+				require.True(t, config.PullGossipAsNonValidator)
+			},
+		},
+		{
 			name:       "nil config uses defaults",
 			configJSON: nil,
 			networkID:  constants.TestnetID,
 			expected: func(t *testing.T, config Config) {
 				defaultConfig := NewDefaultConfig()
 				require.Equal(t, defaultConfig, config)
+				require.True(t, config.PullGossipAsNonValidator)
+				require.Equal(t, 100, config.PushGossipNumPeers)
+				require.Equal(t, 80, config.PushGossipNumNonValidators)
 			},
 		},
 	}

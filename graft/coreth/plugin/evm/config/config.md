@@ -181,24 +181,27 @@ Configuration is provided as a JSON object. All fields are optional unless other
 
 | Option | Type | Description | Default |
 |--------|------|-------------|---------|
-| `push-gossip-percent-stake` | float64 | Percentage of total stake to push gossip to (range: [0, 1]) | `0.9` |
-| `push-gossip-num-validators` | int | Number of validators to push gossip to | `100` |
-| `push-gossip-num-peers` | int | Number of non-validator peers to push gossip to | `0` |
+| `push-gossip-percent-stake` | float64 | Percentage of total stake to push gossip to (range: [0, 1]) | `1.0` |
+| `push-gossip-num-validators` | int | Extra validators (uniform sample) to push gossip to | `200` |
+| `push-gossip-num-non-validators` | int | Connected non-validators to push gossip to | `80` |
+| `push-gossip-num-peers` | int | Extra connected peers (validators or non-validators) to push gossip to | `100` |
 
 ### Regossip Settings
 
 | Option | Type | Description | Default |
 |--------|------|-------------|---------|
-| `push-regossip-num-validators` | int | Number of validators to regossip to | `10` |
-| `push-regossip-num-peers` | int | Number of non-validator peers to regossip to | `0` |
+| `push-regossip-num-validators` | int | Number of validators to regossip to | `50` |
+| `push-regossip-num-non-validators` | int | Connected non-validators to regossip to | `20` |
+| `push-regossip-num-peers` | int | Extra peers to regossip to | `40` |
 
 ### Timing Configuration
 
 | Option | Type | Description | Default |
 |--------|------|-------------|---------|
-| `push-gossip-frequency` | duration | Frequency of push gossip | `100ms` |
-| `pull-gossip-frequency` | duration | Frequency of pull gossip | `1s` |
-| `regossip-frequency` | duration | Frequency of regossip | `30s` |
+| `push-gossip-frequency` | duration | Frequency of push gossip | `20ms` |
+| `pull-gossip-frequency` | duration | Frequency of pull gossip | `200ms` |
+| `regossip-frequency` | duration | Frequency of regossip | `5s` |
+| `pull-gossip-as-non-validator` | bool | API nodes initiate eth-tx pull and serve throttled pull to non-validators | `true` |
 
 ## Logging and Monitoring
 

@@ -86,7 +86,7 @@ type VM struct {
 	// TODO: Remove Atomic prefix and unexport these fields
 	AtomicMempool        *txpool.Mempool
 	gossipHandler        p2p.Handler
-	pullGossiper         *avalanchegossip.ValidatorGossiper
+	pullGossiper         avalanchegossip.Gossiper
 	AtomicTxPushGossiper *avalanchegossip.PushGossiper[*atomic.Tx]
 
 	// AtomicTxRepository maintains two indexes on accepted atomic txs.
@@ -197,13 +197,16 @@ func (vm *VM) Initialize(
 			PushGossipParams: avalanchegossip.BranchingFactor{
 				StakePercentage: vm.InnerVM.Config().PushGossipPercentStake,
 				Validators:      vm.InnerVM.Config().PushGossipNumValidators,
+				NonValidators:   vm.InnerVM.Config().PushGossipNumNonValidators,
 				Peers:           vm.InnerVM.Config().PushGossipNumPeers,
 			},
 			PushRegossipParams: avalanchegossip.BranchingFactor{
-				Validators: vm.InnerVM.Config().PushRegossipNumValidators,
-				Peers:      vm.InnerVM.Config().PushRegossipNumPeers,
+				Validators:    vm.InnerVM.Config().PushRegossipNumValidators,
+				NonValidators: vm.InnerVM.Config().PushRegossipNumNonValidators,
+				Peers:         vm.InnerVM.Config().PushRegossipNumPeers,
 			},
 			RegossipPeriod: vm.InnerVM.Config().RegossipFrequency.Duration,
+			// Atomic txs keep validator-only pull (AllowNonValidatorPull=false).
 		},
 	)
 	if err != nil {

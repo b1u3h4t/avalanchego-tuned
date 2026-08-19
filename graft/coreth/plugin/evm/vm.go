@@ -796,13 +796,16 @@ func (vm *VM) initBlockBuilding() error {
 			PushGossipParams: avalanchegossip.BranchingFactor{
 				StakePercentage: vm.config.PushGossipPercentStake,
 				Validators:      vm.config.PushGossipNumValidators,
+				NonValidators:   vm.config.PushGossipNumNonValidators,
 				Peers:           vm.config.PushGossipNumPeers,
 			},
 			PushRegossipParams: avalanchegossip.BranchingFactor{
-				Validators: vm.config.PushRegossipNumValidators,
-				Peers:      vm.config.PushRegossipNumPeers,
+				Validators:    vm.config.PushRegossipNumValidators,
+				NonValidators: vm.config.PushRegossipNumNonValidators,
+				Peers:         vm.config.PushRegossipNumPeers,
 			},
-			RegossipPeriod: vm.config.RegossipFrequency.Duration,
+			RegossipPeriod:        vm.config.RegossipFrequency.Duration,
+			AllowNonValidatorPull: vm.config.PullGossipAsNonValidator,
 		},
 	)
 	if err != nil {
