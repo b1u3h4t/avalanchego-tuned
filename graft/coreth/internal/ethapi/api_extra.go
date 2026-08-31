@@ -173,6 +173,21 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 		blockNrOrHash = &latest
 	}
 	persist := opts != nil && opts.PersistState
+	timeout := s.b.RPCEVMTimeout()
+	gasCap := s.b.RPCGasCap()
+
+	var prefetcher callPrefetchBackend
+	if p, ok := s.b.(callPrefetchBackend); ok {
+		prefetcher = p
+	}
+
+	// Parallel isolated items: each worker borrows its own tip StateDB.
+	// Do NOT prefetch on a throwaway parent StateDB (pprof: ~20% CPU double-paid).
+	if !persist && len(calls) > 1 {
+		if tipper, ok := s.b.(callStateBackend); ok {
+			return executeCallManyParallel(ctx, s.b, *blockNrOrHash, calls, timeout, gasCap, tipper, prefetcher), ctx.Err()
+		}
+	}
 
 	var (
 		stateDB *state.StateDB
@@ -195,13 +210,10 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 		defer releaser.ReleaseCallState(header, stateDB)
 	}
 
-	timeout := s.b.RPCEVMTimeout()
-	gasCap := s.b.RPCGasCap()
 	out := make([]CallManyResult, len(calls))
-	// Prefetch once for shared Aave accounts; per-item user lists inside doCall path via DoCall.
-	if prefetcher, ok := s.b.(interface {
-		PrefetchCallState(*state.StateDB, *common.Address, []byte)
-	}); ok && len(calls) > 0 {
+
+	// Sequential path: warm ThinPool/Aave once (shared StateDB). Skip per-user Exist.
+	if prefetcher != nil && len(calls) > 0 {
 		prefetcher.PrefetchCallState(stateDB, calls[0].To, calls[0].data())
 	}
 	for i := range calls {
@@ -225,15 +237,7 @@ func (s *BlockChainAPI) CallMany(ctx context.Context, calls []TransactionArgs, b
 			out[i].Error = callErr.Error()
 			continue
 		}
-		if len(res.Revert()) > 0 {
-			out[i].Error = newRevertError(res.Revert()).Error()
-			continue
-		}
-		if res.Err != nil {
-			out[i].Error = res.Err.Error()
-			continue
-		}
-		out[i].ReturnData = res.Return()
+		fillCallManyResult(&out[i], res, nil)
 	}
 	return out, nil
 }

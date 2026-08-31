@@ -10,6 +10,7 @@ import (
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/core/state"
 	"github.com/ava-labs/libevm/core/types"
+	"runtime"
 )
 
 const (
@@ -18,6 +19,18 @@ const (
 	// defaultTipRootLRU retains this many recent tip roots (MRU eviction).
 	defaultTipRootLRU = 8
 )
+
+// tipStatePoolSizeForHost scales idle pooled StateDBs to CPU count (12-core ≈ 48).
+func tipStatePoolSizeForHost() int {
+	n := runtime.NumCPU() * 4
+	if n < 16 {
+		return 16
+	}
+	if n > defaultTipStatePoolSize {
+		return defaultTipStatePoolSize
+	}
+	return n
+}
 
 // tipRootBucket holds idle StateDBs for one state root.
 type tipRootBucket struct {

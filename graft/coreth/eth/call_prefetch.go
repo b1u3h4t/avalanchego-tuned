@@ -72,57 +72,20 @@ func prefetchAaveAccounts(statedb *state.StateDB) {
 
 // PrefetchCallTarget warms the call destination and, for ThinPool HF scans, Aave hot set.
 // Exported for use from ethapi via backend hook.
+//
+// Per-user Exist() prefetch was removed after C-chain pprof (2026-08-31):
+// prefetchThinPoolUsers accounted for ~20% CPU while only loading account trie
+// nodes; HF scan cost is dominated by opSload storage, which Exist does not help.
 func PrefetchCallTarget(statedb *state.StateDB, to *common.Address, data []byte) {
 	if statedb == nil {
 		return
 	}
+	_ = data // reserved for future storage-slot prefetch from calldata
 	if to != nil {
 		_ = statedb.Exist(*to)
 		_ = statedb.GetCode(*to)
 	}
 	if isThinPoolCall(to) {
 		prefetchAaveAccounts(statedb)
-		prefetchThinPoolUsers(statedb, data)
 	}
-}
-
-// batchGetUnderwaterUsers(address[],uint256,uint256) selector
-var selBatchUnderwater = [4]byte{0xab, 0x94, 0xd0, 0x38}
-
-func prefetchThinPoolUsers(statedb *state.StateDB, data []byte) {
-	if len(data) < 4+32 || statedb == nil {
-		return
-	}
-	if data[0] != selBatchUnderwater[0] || data[1] != selBatchUnderwater[1] ||
-		data[2] != selBatchUnderwater[2] || data[3] != selBatchUnderwater[3] {
-		return
-	}
-	// ABI args start at data[4]; word0 = offset to address[] from start of args.
-	off := bytesToInt(data[4:36])
-	abs := 4 + off
-	if abs < 4 || abs+32 > len(data) {
-		return
-	}
-	n := bytesToInt(data[abs : abs+32])
-	if n > 512 {
-		n = 512
-	}
-	base := abs + 32
-	for i := 0; i < n; i++ {
-		start := base + i*32
-		if start+32 > len(data) {
-			break
-		}
-		var addr common.Address
-		copy(addr[:], data[start+12:start+32])
-		_ = statedb.Exist(addr)
-	}
-}
-
-func bytesToInt(b []byte) int {
-	n := 0
-	for _, x := range b {
-		n = (n << 8) | int(x)
-	}
-	return n
 }
