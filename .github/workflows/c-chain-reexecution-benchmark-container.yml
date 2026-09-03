@@ -1,3 +1,4 @@
+# DISABLED_FOR_FORK: Avalanche-only schedule/infra disabled on self-hosted fork
 name: C-Chain Re-Execution Benchmark w/ Container
 
 on:
@@ -37,12 +38,12 @@ on:
 
   # Disabled because scheduled trigger is empty. To enable, uncomment and add at least one vector to the schedule
   # entry in the corresponding JSON file.
-  schedule:
-    - cron: '0 9 * * *' # Runs every day at 09:00 UTC (04:00 EST)
+  # schedule:  # DISABLED_FOR_FORK
+  # schedule: disabled for fork (Ava Labs infra / billing)
 
 jobs:
   define-matrix:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
     steps:

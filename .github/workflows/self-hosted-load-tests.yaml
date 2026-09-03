@@ -21,7 +21,7 @@ on:
 jobs:
   load_test:
     name: Run load test on self-hosted runners
-    runs-on: avalanche-avalanchego-runner
+    runs-on: [self-hosted, Linux, X64]
     container:
       image: ghcr.io/actions/actions-runner:2.325.0
     steps:

@@ -42,7 +42,7 @@ on:
 
 jobs:
   define-matrix:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
     steps:

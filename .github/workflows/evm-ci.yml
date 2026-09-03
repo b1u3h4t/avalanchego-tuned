@@ -10,7 +10,7 @@ on:
 jobs:
   lint_test:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     defaults:
       run:
         working-directory: ./graft/evm
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-22.04, ubuntu-latest]
+        os: [[self-hosted, Linux, X64]]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-go-for-project

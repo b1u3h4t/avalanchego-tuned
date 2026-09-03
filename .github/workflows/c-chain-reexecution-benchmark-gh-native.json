@@ -2,17 +2,17 @@
     "pull_request": {
         "include": [
             {
-              "runner": "ubuntu-latest",
+              "runner": "self-hosted",
               "test": "hashdb-101-250k",
               "timeout-minutes": 30
             },
             {
-                "runner": "blacksmith-4vcpu-ubuntu-2404",
+                "runner": "self-hosted",
                 "test": "hashdb-101-250k",
                 "timeout-minutes": 30
             },
             {
-                "runner": "blacksmith-4vcpu-ubuntu-2404",
+                "runner": "self-hosted",
                 "test": "hashdb-archive-101-250k",
                 "timeout-minutes": 30
             }

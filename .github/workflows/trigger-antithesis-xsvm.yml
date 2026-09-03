@@ -1,12 +1,9 @@
+# DISABLED_FOR_FORK: Avalanche-only schedule/infra disabled on self-hosted fork
 name: Trigger Antithesis XSVM Setup
 
 on:
-  schedule:
-    # When adjusting the schedule and duration of execution, make sure
-    # to check the schedule of other antithesis jobs (trigger-antithesis-*).
-    # The schedules for different test setups should not overlap to avoid 
-    # unintended resource contention.
-    - cron: '0 6 * * *' # Every day at 6AM UTC
+  # schedule:  # DISABLED_FOR_FORK
+  # schedule: disabled for fork (Ava Labs infra / billing)
   workflow_dispatch:
     inputs:
       duration:
@@ -27,7 +24,7 @@ on:
 jobs:
   antithesis_xsvm:
     name: Run Antithesis XSVM Test Setup
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: antithesishq/antithesis-trigger-action@b7d0c9d1d9316bd4de73a44144c56636ea3a64ba #v0.8
         with:

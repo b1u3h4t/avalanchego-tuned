@@ -12,7 +12,7 @@ on:
 
 jobs:
   build-jammy-arm64-package:
-    runs-on: custom-arm64-jammy
+    runs-on: [self-hosted, Linux, X64]
     permissions:
       id-token: write
       contents: read
@@ -70,7 +70,7 @@ jobs:
           rm -rf /tmp/avalanchego
 
   build-noble-arm64-package:
-    runs-on: custom-arm64-noble
+    runs-on: [self-hosted, Linux, X64]
     permissions:
       id-token: write
       contents: read

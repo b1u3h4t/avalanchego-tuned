@@ -20,10 +20,10 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-22.04
+            runner: [self-hosted, Linux, X64]
             rpm_arch: x86_64
           - arch: arm64
-            runner: custom-arm64-jammy
+            runner: [self-hosted, Linux, X64]
             rpm_arch: aarch64
     runs-on: ${{ matrix.runner }}
     permissions:

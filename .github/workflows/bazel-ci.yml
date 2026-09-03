@@ -26,7 +26,7 @@ jobs:
   # the current base branch and the metadata included in the PR is stale
   # relative to it.
   check-metadata-linux:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Check Bazel metadata
@@ -37,7 +37,7 @@ jobs:
   # Not a dependency of other jobs but intended to ensure that
   # developers on macos are able to maintain bazel metadata.
   check-metadata-darwin:
-    runs-on: macos-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Check Bazel metadata
@@ -47,7 +47,7 @@ jobs:
           task: bazel-check-metadata
   unit-main:
     needs: check-metadata-linux
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Run unit tests with Bazel
@@ -56,7 +56,7 @@ jobs:
           task: bazel-test-main
   unit-coreth:
     needs: check-metadata-linux
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Run coreth unit tests with Bazel
@@ -66,7 +66,7 @@ jobs:
           task: bazel-test-coreth
   unit-subnet-evm:
     needs: check-metadata-linux
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Run subnet-evm unit tests with Bazel
@@ -75,7 +75,7 @@ jobs:
           task: bazel-test-subnet-evm
   e2e:
     needs: check-metadata-linux
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: actions/checkout@v4
       - name: Run e2e tests with Bazel-built binary
