@@ -1,88 +1,127 @@
-name: Bazel Tests
+name: Bazel Full Test Jobs
 
+# Reusable Bazel CI workflow. The pre-merge and scheduled callers select the platform
+# and test configuration.
 on:
-  push:
-    tags:
-      - "*"
-    branches:
-      - master
-      - dev
-  pull_request:
-  merge_group:
-    types: [checks_requested]
+  workflow_call:
+    inputs:
+      platform_name:
+        required: true
+        type: string
+      runner:
+        required: true
+        type: string
+      run_race_shuffle_unit_tests:
+        description: 'Run unit tests with race detection and shuffled test order'
+        required: false
+        type: boolean
+        default: false
+      enable_remote_cache:
+        description: 'Enable the remote Bazel cache'
+        required: false
+        type: boolean
+        default: true
+      setup_timeout_minutes:
+        description: 'Timeout for the setup job'
+        required: false
+        type: number
+        default: 10
+      unit_timeout_minutes:
+        description: 'Timeout for the unit-test job'
+        required: false
+        type: number
+        default: 30
+      e2e_timeout_minutes:
+        description: 'Timeout for the E2E job'
+        required: false
+        type: number
+        default: 30
+      required_timeout_minutes:
+        description: 'Timeout for the aggregate required job'
+        required: false
+        type: number
+        default: 5
+
+env:
+  BAZEL_CI_ENFORCE_DEPENDENCY_LIST: 1
+  BAZEL_REMOTE_CACHE_ENABLED: ${{ inputs.enable_remote_cache }}
+  BAZEL_REMOTE_CACHE_URL: ${{ secrets.BAZEL_REMOTE_CACHE_URL || '' }}
+  BAZEL_REMOTE_CACHE_AUTH_HEADER: ${{ secrets.BAZEL_REMOTE_CACHE_AUTH_HEADER || '' }}
 
 permissions:
   contents: read
 
-# Cancel ongoing workflow runs if a new one is started
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # Check Bazel metadata first so stale generated files fail with one
-  # actionable error instead of cascading into multiple Bazel build/test
-  # failures. This is especially important when PRs are tested against
-  # the current base branch and the metadata included in the PR is stale
-  # relative to it.
-  check-metadata-linux:
-    runs-on: [self-hosted, Linux, X64]
+  # Aggregate the per-platform Bazel checks into one stable required job.
+  bazel-required:
+    if: ${{ always() }}
+    needs:
+      - setup
+      - unit
+      - e2e
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.required_timeout_minutes }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Check Bazel metadata
-        uses: ./.github/actions/run-bazel-task
+      - name: Fail unless all needed jobs succeeded
+        shell: bash
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          failed_jobs="$(
+            jq -r '
+              to_entries[]
+              | select(.value.result != "success")
+              | .key
+            ' <<<"$NEEDS_JSON"
+          )"
+
+          if [[ -n "$failed_jobs" ]]; then
+            echo "Required jobs failed:"
+            printf '%s\n' "$failed_jobs"
+            exit 1
+          fi
+
+  # Prepare Bazel CI for this platform before the later jobs run. Similar in intent to
+  # setup-go, this job uses setup-bazel to check Bazel metadata and prepare cache
+  # state for the dependencies that subsequent jobs are expected to need. That shifts
+  # network access into one upfront step instead of having each later job discover
+  # missing dependencies on its own.
+  setup:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.setup_timeout_minutes }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bazel
         with:
-          prune_runner_disk: 'false'
-          task: bazel-check-metadata
-  # Not a dependency of other jobs but intended to ensure that
-  # developers on macos are able to maintain bazel metadata.
-  check-metadata-darwin:
-    runs-on: [self-hosted, Linux, X64]
+          initial-setup: true
+      - name: Log Bazel disk diagnostics
+        if: failure()
+        shell: bash
+        run: ./scripts/run_task.sh log-ci-disk-state-bazel
+
+  unit:
+    needs: setup
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.unit_timeout_minutes }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Check Bazel metadata
-        uses: ./.github/actions/run-bazel-task
-        with:
-          prune_runner_disk: 'false'
-          task: bazel-check-metadata
-  unit-main:
-    needs: check-metadata-linux
-    runs-on: [self-hosted, Linux, X64]
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run unit tests with Bazel
-        uses: ./.github/actions/run-bazel-task
+        uses: ./.github/actions/run-bazel-with-disk-space
         with:
-          task: bazel-test-main
-  unit-coreth:
-    needs: check-metadata-linux
-    runs-on: [self-hosted, Linux, X64]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run coreth unit tests with Bazel
-        uses: ./.github/actions/run-bazel-task
-        with:
-          prune_runner_disk: 'false'
-          task: bazel-test-coreth
-  unit-subnet-evm:
-    needs: check-metadata-linux
-    runs-on: [self-hosted, Linux, X64]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run subnet-evm unit tests with Bazel
-        uses: ./.github/actions/run-bazel-task
-        with:
-          task: bazel-test-subnet-evm
+          run: ./scripts/run_task.sh ${{ inputs.run_race_shuffle_unit_tests && 'bazel-test-unit-race-shuffle' || 'bazel-test-unit' }}
+
   e2e:
-    needs: check-metadata-linux
-    runs-on: [self-hosted, Linux, X64]
+    needs: setup
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.e2e_timeout_minutes }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Run e2e tests with Bazel-built binary
+      - uses: actions/checkout@v5
+      - name: Run E2E smoke test with Bazel-built binary
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
-          run: ./scripts/run_task.sh bazel-test-e2e-ci
-          artifact_prefix: e2e-bazel
+          run: ./scripts/run_task.sh bazel-test-e2e-smoke
+          setup_bazel: 'true'
+          artifact_prefix: e2e-bazel-${{ inputs.platform_name }}
           filter_by_owner: avalanchego-e2e
           prometheus_url: ${{ secrets.PROMETHEUS_URL || '' }}
           prometheus_push_url: ${{ secrets.PROMETHEUS_PUSH_URL || '' }}
