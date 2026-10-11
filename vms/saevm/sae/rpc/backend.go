@@ -43,6 +43,9 @@ type backend struct {
 	bloomOverrider
 	replaySlots chan struct{}
 	*bloomIndexer
+
+	// tipState reuses tip StateDBs across eth_callMany so storage caches stay warm.
+	tipState *tipStatePool
 }
 
 func (b *backend) close() error {

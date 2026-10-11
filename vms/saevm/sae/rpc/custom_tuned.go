@@ -34,7 +34,12 @@ type CallManyOptions struct {
 	PersistState bool `json:"persistState"`
 }
 
-// CallMany executes many eth_calls against a single StateDB open.
+// CallMany executes many eth_calls against tip StateDB(s).
+//
+// Default (persistState=false): parallel workers each borrow a pooled tip
+// StateDB so originStorage stays warm across items and RPCs.
+// persistState=true: sequential on one borrowed StateDB, keeping successful
+// mutations for subsequent items.
 //
 // RPC method: eth_callMany
 func (c *customAPI) CallMany(ctx context.Context, calls []ethapi.TransactionArgs, blockNrOrHash *rpc.BlockNumberOrHash, opts *CallManyOptions) ([]CallManyResult, error) {
@@ -49,12 +54,21 @@ func (c *customAPI) CallMany(ctx context.Context, calls []ethapi.TransactionArgs
 	timeout := c.b.RPCEVMTimeout()
 	gasCap := c.b.RPCGasCap()
 
-	stateDB, header, err := c.b.StateAndHeaderByNumberOrHash(ctx, *blockNrOrHash)
+	// Parallel isolated items: each worker borrows its own tip StateDB.
+	if !persist && len(calls) > 1 {
+		return executeCallManyParallel(ctx, c.b, *blockNrOrHash, calls, timeout, gasCap), ctx.Err()
+	}
+
+	stateDB, header, err := c.b.StateForCall(ctx, *blockNrOrHash)
 	if stateDB == nil || err != nil {
 		return nil, err
 	}
+	defer c.b.ReleaseCallState(header, stateDB)
 
 	out := make([]CallManyResult, len(calls))
+	if len(calls) > 0 {
+		c.b.PrefetchCallState(stateDB, calls[0].To, callArgsData(calls[0]))
+	}
 	for i := range calls {
 		if err := ctx.Err(); err != nil {
 			return out, err

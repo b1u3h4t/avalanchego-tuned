@@ -145,6 +145,7 @@ func New(chain Chain, config Config) (*Provider, error) {
 			override,
 			config.BlocksPerBloomSection,
 		),
+		newTipStatePool(tipStatePoolSizeForHost(), defaultTipRootLRU),
 	}
 
 	filter := filters.NewFilterAPI(
