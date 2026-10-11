@@ -200,7 +200,11 @@ var apiServices = []apiService{
 		// Avalanche-custom eth extensions:
 		// - eth_baseFee
 		// - eth_callDetailed
+		// - eth_callMany
 		// - eth_getChainConfig
+		// - eth_pollLiqMempool
+		// - eth_pollOcrMempool
+		// - eth_simulateAndSendRawTransaction
 		// - eth_suggestPriceOptions
 		name: APIAvalanche, namespace: ethNamespace, defaultOn: true,
 		receiver: func(b *backend, _ *filters.FilterAPI) any { return &customAPI{b} },

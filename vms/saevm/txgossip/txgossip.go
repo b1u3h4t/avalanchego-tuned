@@ -20,6 +20,8 @@ import (
 
 	"github.com/ava-labs/avalanchego/ids"
 	"github.com/ava-labs/avalanchego/network/p2p/gossip"
+	"github.com/ava-labs/avalanchego/vms/saevm/liqpending"
+	"github.com/ava-labs/avalanchego/vms/saevm/ocrpending"
 	"github.com/ava-labs/avalanchego/vms/saevm/saexec"
 	"github.com/ava-labs/avalanchego/vms/saevm/worstcase"
 
@@ -114,6 +116,9 @@ func (s *txSet) blockGasLimit() uint64 {
 }
 
 func (s *txSet) Add(tx Transaction) error {
+	// Capture OCR / competitor-liq candidates as soon as gossip delivers them.
+	ocrpending.Note(tx.Transaction, common.Address{})
+	liqpending.Note(tx.Transaction, common.Address{})
 	errs := s.addToPool(false, tx.Transaction)
 	for i, err := range errs {
 		if errors.Is(err, txpool.ErrAlreadyKnown) {

@@ -7,10 +7,13 @@ import (
 	"context"
 	"errors"
 
+	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/libevm/libevm/ethapi"
 
 	"github.com/ava-labs/avalanchego/network/p2p/gossip"
+	"github.com/ava-labs/avalanchego/vms/saevm/liqpending"
+	"github.com/ava-labs/avalanchego/vms/saevm/ocrpending"
 )
 
 // SendTx implements the respective method of [ethapi.Backend], accepting
@@ -26,6 +29,9 @@ func (s *Set) SendTx(ctx context.Context, ethTx *types.Transaction) error {
 	// APIs (i.e. this method) and SHOULD therefore only add transactions via
 	// [gossip.BloomSet.Add]. Hence there is a MECE separation between
 	// pull+Bloom vs API+push under recommended usage patterns.
+
+	ocrpending.Note(ethTx, common.Address{})
+	liqpending.Note(ethTx, common.Address{})
 
 	if err := errors.Join(s.set.addToPool(true /*local*/, ethTx)...); err != nil {
 		return err

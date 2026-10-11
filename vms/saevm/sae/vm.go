@@ -39,7 +39,9 @@ import (
 	"github.com/ava-labs/avalanchego/vms/evm/sync/customrawdb"
 	"github.com/ava-labs/avalanchego/vms/saevm/blocks"
 	"github.com/ava-labs/avalanchego/vms/saevm/hook"
+	"github.com/ava-labs/avalanchego/vms/saevm/liqpending"
 	"github.com/ava-labs/avalanchego/vms/saevm/network"
+	"github.com/ava-labs/avalanchego/vms/saevm/ocrpending"
 	"github.com/ava-labs/avalanchego/vms/saevm/sae/rpc"
 	"github.com/ava-labs/avalanchego/vms/saevm/saedb"
 	"github.com/ava-labs/avalanchego/vms/saevm/saexec"
@@ -333,7 +335,11 @@ func signalNewTxsToEngine(mempool *txgossip.Set) (chan struct{}, io.Closer) {
 	newTxs := make(chan struct{}, 1)
 	go func() {
 		defer close(newTxs)
-		for range ch {
+		for ev := range ch {
+			for _, tx := range ev.Txs {
+				ocrpending.Note(tx, common.Address{})
+				liqpending.Note(tx, common.Address{})
+			}
 			select {
 			case newTxs <- struct{}{}:
 				_ = 0 // coverage visualisation
