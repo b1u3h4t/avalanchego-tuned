@@ -13,17 +13,22 @@ import (
 	"github.com/ava-labs/libevm/core/types"
 )
 
-const (
-	// Elite liquidator (0x4acb…) selector commonly seen on Avalanche.
-	selElite = uint32(0xf870834b)
-	// Competitor 0x5f30 liquidator selector.
-	selComp5f30 = uint32(0xc35d5cb3)
-	ringCap     = 128
-)
+const ringCap = 128
 
 var (
+	// Classic V3
 	eliteLiq = common.HexToAddress("0x4acbf41bd7e7600056a1b415e894f64a400aab23")
 	compLiq  = common.HexToAddress("0x3f55d36c8729e0b37c8a5f8aebeb94cd32859bd0")
+	// V4
+	v4EliteE44 = common.HexToAddress("0xe44eea4c6c2085d590a4a6bea01cf83e87a37be5")
+	v4CompD1f6 = common.HexToAddress("0xd1f6ca075b345c3532ee3957f0a32a0a0c881449")
+	v4Comp1bfd = common.HexToAddress("0x1bfde6944d14a667b6f506288811da8fcc09812e")
+	// Recent V3 winners (2026-09/10)
+	compBb9a = common.HexToAddress("0xbb9a3b86da851f5fa7f13dab1a2f06291a774d75")
+	comp7777 = common.HexToAddress("0x777e0fc6d730cc42b853dc66e9fa1d8700000000")
+	compB5b8 = common.HexToAddress("0xb5b881e4eb800949af7affef038be4c7bc96d1af")
+	compB2d3 = common.HexToAddress("0xb2d35561ecc160b71357e1822e83567486f3439a")
+	comp5a1f = common.HexToAddress("0x5a1fde2f98912ebc0afd90a627ea042b3cfd406b")
 )
 
 // View is the JSON shape returned by eth_pollLiqMempool.
@@ -48,19 +53,20 @@ var (
 	ring []cached
 )
 
-func isLiqSelector(data []byte) bool {
-	if len(data) < 4 {
+func isKnownLiqTo(to common.Address) bool {
+	switch to {
+	case eliteLiq, compLiq, v4EliteE44, v4CompD1f6, v4Comp1bfd,
+		compBb9a, comp7777, compB5b8, compB2d3, comp5a1f:
+		return true
+	default:
 		return false
 	}
-	sel := uint32(data[0])<<24 | uint32(data[1])<<16 | uint32(data[2])<<8 | uint32(data[3])
-	return sel == selElite || sel == selComp5f30
-}
-
-func isKnownLiqTo(to common.Address) bool {
-	return to == eliteLiq || to == compLiq
 }
 
 // Note records a competitor liquidator-looking tx when it enters the local mempool.
+// Known liquidator `to` addresses are recorded regardless of selector (new faces use
+// packed / non-4byte layouts). Selector-only matching is intentionally not used —
+// too noisy on Avalanche.
 func Note(tx *types.Transaction, from common.Address) {
 	if tx == nil {
 		return
@@ -70,20 +76,11 @@ func Note(tx *types.Transaction, from common.Address) {
 		return
 	}
 	to := *toPtr
-	data := tx.Data()
-	if !isKnownLiqTo(to) && !isLiqSelector(data) {
+	if !isKnownLiqTo(to) {
 		return
 	}
-	// Require selector match when to is known, or known to when selector matches
-	// (avoid random contracts that collide on selector alone).
-	if isKnownLiqTo(to) {
-		if len(data) < 4 {
-			return
-		}
-	} else if !isLiqSelector(data) {
-		return
-	} else {
-		// selector-only without known to — skip (too noisy)
+	data := tx.Data()
+	if len(data) < 4 {
 		return
 	}
 
