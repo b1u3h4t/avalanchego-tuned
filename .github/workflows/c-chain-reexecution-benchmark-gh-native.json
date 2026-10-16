@@ -2,7 +2,7 @@
     "pull_request": {
         "include": [
             {
-                "runner": "ubuntu-24.04",
+                "runner": "self-hosted",
                 "test": "hashdb-101-250k",
                 "timeout-minutes": 30
             }

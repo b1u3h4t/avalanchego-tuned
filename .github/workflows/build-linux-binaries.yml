@@ -12,7 +12,7 @@ on:
 
 jobs:
   build-x86_64-binaries-tarball:
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Linux, X64]
     permissions:
       id-token: write
       contents: read
@@ -82,7 +82,7 @@ jobs:
           rm -rf /tmp/avalanchego
 
   build-arm64-binaries-tarball:
-    runs-on: ubuntu-22.04-arm
+    runs-on: [self-hosted, Linux, X64]
     permissions:
       id-token: write
       contents: read

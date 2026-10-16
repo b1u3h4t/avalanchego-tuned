@@ -26,19 +26,19 @@ jobs:
         include:
           - format: rpm
             arch: amd64
-            runner: ubuntu-22.04
+            runner: self-hosted
             package_arch: x86_64
           - format: rpm
             arch: arm64
-            runner: ubuntu-22.04-arm
+            runner: self-hosted
             package_arch: aarch64
           - format: deb
             arch: amd64
-            runner: ubuntu-22.04
+            runner: self-hosted
             package_arch: amd64
           - format: deb
             arch: arm64
-            runner: ubuntu-22.04-arm
+            runner: self-hosted
             package_arch: arm64
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -120,7 +120,7 @@ jobs:
     strategy:
       matrix:
         deb_arch: [amd64, arm64]
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Linux, X64]
     permissions:
       id-token: write
       contents: read

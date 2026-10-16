@@ -1,12 +1,8 @@
+# DISABLED_FOR_FORK: Avalanche Antithesis tenant/secrets not available on this fork.
 name: Trigger Antithesis Subnet-EVM Setup
 
 on:
-  schedule:
-    # When adjusting the schedule and duration of execution, make sure
-    # to check the schedule of other antithesis jobs (trigger-antithesis-*).
-    # The schedules for different test setups should not overlap to avoid
-    # unintended resource contention.
-    - cron: '0 10 * * *' # Every day at 10AM UTC
+  # schedule:  # DISABLED_FOR_FORK
   workflow_dispatch:
     inputs:
       duration:
@@ -27,7 +23,7 @@ on:
 jobs:
   antithesis_subnet_evm:
     name: Run Antithesis Subnet-EVM Test Setup
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - uses: antithesishq/antithesis-trigger-action@6c0a27302c0a3cd97d87d40bd6704e673abed4bb # v0.9
         with:

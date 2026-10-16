@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - dev
+      - 'tip-statedb-callmany-*'
   pull_request:
   merge_group:
     types: [checks_requested]
@@ -28,14 +29,15 @@ jobs:
     uses: ./.github/workflows/bazel-ci.yml
     with:
       platform_name: linux-amd64
-      runner: ubuntu-24.04
+      runner: self-hosted
       run_race_shuffle_unit_tests: false
     secrets: inherit
 
+  # Fork: no macOS runners — reuse smoke checks on the self-hosted Linux box.
   smoke:
-    name: darwin-arm64
+    name: linux-amd64-smoke
     uses: ./.github/workflows/bazel-ci-smoke.yml
     with:
-      platform_name: darwin-arm64
-      runner: macos-26
+      platform_name: linux-amd64
+      runner: self-hosted
     secrets: inherit

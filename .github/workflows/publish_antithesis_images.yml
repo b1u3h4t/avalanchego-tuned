@@ -18,8 +18,7 @@ env:
 
 jobs:
   antithesis:
-    runs-on: ubuntu-24.04
-
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5
