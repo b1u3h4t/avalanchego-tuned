@@ -14,11 +14,16 @@ on:
   push:
     branches:
       - tip-statedb-callmany-v1.15.1
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - ".github/workflows/sync-upstream.yml"
-      - ".github/workflows/dependabot-auto-merge.yml"
+    paths:
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "scripts/build.sh"
+      - "scripts/constants.sh"
+      - "scripts/git_commit.sh"
+      - "scripts/deploy-prod.sh"
+      - "scripts/deploy-prod-remote.sh"
+      - ".github/workflows/deploy.yml"
 
 concurrency:
   group: deploy-avalanchego-production
@@ -34,6 +39,10 @@ jobs:
     timeout-minutes: 60
     env:
       GOTOOLCHAIN: auto
+    # Skip no-op meta edits that only touch the workflow file itself without code.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(toJSON(github.event.commits.*.message || '[]'), 'skip-deploy')
     steps:
       - name: Checkout
         uses: actions/checkout@v5
