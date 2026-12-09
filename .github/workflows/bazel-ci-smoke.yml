@@ -54,7 +54,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bazel
         with:
           initial-setup: true
@@ -68,7 +68,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run Bazel unit-test smoke test
         uses: ./.github/actions/run-bazel-with-disk-space
         with:
@@ -79,7 +79,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run E2E smoke test with Bazel-built binary
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:

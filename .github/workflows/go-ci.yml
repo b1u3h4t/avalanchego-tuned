@@ -23,7 +23,7 @@ jobs:
   unit:
     runs-on: ${{ inputs.runner }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - name: Run unit tests
         shell: bash

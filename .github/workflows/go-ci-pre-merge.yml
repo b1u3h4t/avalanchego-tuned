@@ -79,7 +79,7 @@ jobs:
   build-antithesis-images-avalanchego:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build for avalanchego test setup
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -90,7 +90,7 @@ jobs:
     # in 20+ minute runtime, slowing down every PR and merge queue CI run.
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build for subnet-evm test setup
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -99,7 +99,7 @@ jobs:
   build-image-avalanchego:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -109,7 +109,7 @@ jobs:
   build-image-subnet-evm:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -123,14 +123,14 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - run: ./scripts/run_task.sh check-generate-load-contract-bindings
 
   check-generated-canoto:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - shell: bash
         run: ./scripts/run_task.sh check-generate-canoto
@@ -138,7 +138,7 @@ jobs:
   check-generated-mocks:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - shell: bash
         run: ./scripts/run_task.sh check-generate-mocks
@@ -149,7 +149,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Use the dev shell instead of bufbuild/buf-action to ensure the dev shell provides the expected versions
       - uses: ./.github/actions/install-nix
       - run: ./scripts/run_task.sh check-generate-protobuf
@@ -157,7 +157,7 @@ jobs:
   check-go-mod-tidy:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - shell: bash
         run: ./scripts/run_task.sh check-go-mod-tidy
@@ -165,15 +165,15 @@ jobs:
   check-links:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
-      - uses: umbrelladocs/action-linkspector@de84085e0f51452a470558693d7d308fbb2fa261 # v1.2.5
+      - uses: actions/checkout@v7
+      - uses: umbrelladocs/action-linkspector@568ec8d29fa92b31fd9ea5381e155c51e922af83 # v1.5.5
         with:
           fail_level: any
 
   check-tauseconds:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check for TauSeconds misuse with time.Add()
         run: |
           if grep -rn '\.Add([^)]*TauSeconds' --include='*.go' .; then
@@ -192,7 +192,7 @@ jobs:
         # a beefier runner is required.
         os: [[self-hosted, avalanche]]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run e2e tests
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
@@ -214,7 +214,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-disk-space
         with:
           diagnostic-groups: docker
@@ -234,7 +234,7 @@ jobs:
   e2e-existing-network:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run e2e tests with existing network
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
@@ -252,7 +252,7 @@ jobs:
   e2e-kube:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
           run: ./scripts/run_task.sh test-e2e-kube-ci
@@ -272,7 +272,7 @@ jobs:
     runs-on: [self-hosted, avalanche]
     steps:
       - name: Git checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Run E2E Load Tests
@@ -295,7 +295,7 @@ jobs:
     # runner is required.
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run e2e tests
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
@@ -316,7 +316,7 @@ jobs:
     # runner is required.
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run e2e tests
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
@@ -336,7 +336,7 @@ jobs:
     runs-on: [self-hosted, avalanche]
     steps:
       - name: Git checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Run Warp E2E Tests
@@ -357,7 +357,7 @@ jobs:
   fuzz:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - name: test-fuzz
         shell: bash
@@ -369,7 +369,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - name: Runs all lint checks
         run: ./scripts/run_task.sh lint-all-ci
@@ -381,7 +381,7 @@ jobs:
         shell: nix develop --command bash -x {0}
         working-directory: ./graft/coreth
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - name: Run all lint checks
         run: ./scripts/run_task.sh lint-all-ci
@@ -394,7 +394,7 @@ jobs:
       run:
         working-directory: ./graft/evm
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - name: Run all lint checks
         run: ../../scripts/run_task.sh lint-all-ci
@@ -408,7 +408,7 @@ jobs:
         shell: nix develop --command bash -x {0}
         working-directory: ./graft/subnet-evm
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - name: Run all lint checks
         run: ./scripts/run_task.sh lint-all-ci
@@ -418,7 +418,7 @@ jobs:
   load:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
           run: ./scripts/run_task.sh test-load-ci
@@ -436,7 +436,7 @@ jobs:
   #   name: Run load test on kind cluster
   #   runs-on: ubuntu-24.04
   #   steps:
-  #     - uses: actions/checkout@v5
+  #     - uses: actions/checkout@v7
   #     - uses: ./.github/actions/run-monitored-tmpnet-cmd
   #       with:
   #         run: ./scripts/run_task.sh test-load-kube-kind-ci
@@ -457,7 +457,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-disk-space
         with:
           diagnostic-groups: docker
@@ -495,7 +495,7 @@ jobs:
   upgrade:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # TODO: Reactivate test once v1.15.1 is published
       # - name: Run e2e tests
       #   uses: ./.github/actions/run-monitored-tmpnet-cmd
