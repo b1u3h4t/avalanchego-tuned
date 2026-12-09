@@ -1,0 +1,57 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "git ref to deploy"
+        required: false
+        default: ""
+      skip_remote:
+        description: "Only deploy nc3 (skip hz_ds)"
+        type: boolean
+        default: false
+  push:
+    branches:
+      - tip-statedb-callmany-v1.15.1
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/workflows/sync-upstream.yml"
+      - ".github/workflows/dependabot-auto-merge.yml"
+
+concurrency:
+  group: deploy-avalanchego-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Pin to nc3 (has root sudoers + SSH to hz_ds). msi avalanche runner lacks these.
+    runs-on: [self-hosted, avalanche, avalanche-deploy]
+    timeout-minutes: 60
+    env:
+      GOTOOLCHAIN: auto
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build and deploy to nc3 + hz_ds
+        env:
+          SKIP_REMOTE: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_remote && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/deploy-prod.sh scripts/deploy-prod-remote.sh
+          sudo --preserve-env=GOTOOLCHAIN,SKIP_REMOTE,PATH \
+            /usr/local/sbin/avalanchego-deploy.sh "${GITHUB_SHA}"
