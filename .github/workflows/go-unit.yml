@@ -51,7 +51,7 @@ jobs:
             echo "cache-mode=$cache_mode"
             echo "clear-test-results=$clear_test_results"
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: setup-go
         uses: ./.github/actions/setup-go-for-project
       - id: cache-policy
@@ -83,7 +83,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - id: unit-cache
         name: Restore Go unit-test cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ steps.cache-key.outputs.go-build-cache-path }}
           key: ${{ steps.cache-key.outputs.cache-key }}
@@ -118,7 +118,7 @@ jobs:
         run: go clean -testcache
       - name: Save Go unit-test cache
         if: ${{ steps.cache-policy.outputs.cache-save-allowed == 'true' && steps.unit-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ steps.cache-key.outputs.go-build-cache-path }}
           key: ${{ steps.cache-key.outputs.cache-key }}

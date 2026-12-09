@@ -32,7 +32,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y xz-utils
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run load test
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:

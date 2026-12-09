@@ -48,7 +48,7 @@ jobs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
       has-aws-role: ${{ steps.check-aws-role.outputs.available }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check AWS Role Availability
         id: check-aws-role
         run: echo "available=${{ secrets.AWS_S3_READ_ONLY_ROLE != '' }}" >> "$GITHUB_OUTPUT"
@@ -104,7 +104,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install ARC Dependencies
         shell: bash
         run: |
