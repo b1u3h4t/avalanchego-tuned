@@ -164,7 +164,7 @@ func NewSystem[T Gossipable](
 		appGossiper:  handler,
 	}
 
-	client := network.NewClient(c.HandlerID, validatorPeers)
+	client := network.NewClient(c.HandlerID)
 	pollSize := 1
 	if c.AllowNonValidatorPull {
 		// API / liquidator nodes: sample a few validators per cycle to
@@ -175,6 +175,7 @@ func NewSystem[T Gossipable](
 		c.Log,
 		marshaller,
 		set,
+		validatorPeers,
 		client,
 		metrics,
 		pollSize,
