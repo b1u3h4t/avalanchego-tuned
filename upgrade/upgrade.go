@@ -12,6 +12,33 @@ import (
 	"github.com/ava-labs/avalanchego/utils/constants"
 )
 
+//go:generate go run golang.org/x/tools/cmd/stringer -type=Upgrade -output upgrade_string.gen.go
+
+// Upgrade is an enum of all the major network upgrades.
+type Upgrade int
+
+const (
+	NoUpgrades Upgrade = iota
+	ApricotPhase1
+	ApricotPhase2
+	ApricotPhase3
+	ApricotPhase4
+	ApricotPhase5
+	ApricotPhasePre6
+	ApricotPhase6
+	ApricotPhasePost6
+	Banff
+	Cortina
+	Durango
+	Etna
+	Fortuna
+	Granite
+	Helicon
+	Igloo
+
+	Latest Upgrade = iota - 1
+)
+
 var (
 	InitiallyActiveTime       = time.Date(2020, time.December, 5, 5, 0, 0, 0, time.UTC)
 	UnscheduledActivationTime = time.Date(9999, time.December, 1, 0, 0, 0, 0, time.UTC)
@@ -39,6 +66,7 @@ var (
 		GraniteTime:               time.Date(2025, time.November, 19, 16, 0, 0, 0, time.UTC),
 		GraniteEpochDuration:      5 * time.Minute,
 		HeliconTime:               time.Date(2026, time.September, 22, 15, 0, 0, 0, time.UTC),
+		IglooTime:                 UnscheduledActivationTime,
 	}
 	Fuji = Config{
 		ApricotPhase1Time:            time.Date(2021, time.March, 26, 14, 0, 0, 0, time.UTC),
@@ -63,6 +91,7 @@ var (
 		GraniteTime:               time.Date(2025, time.October, 29, 15, 0, 0, 0, time.UTC),
 		GraniteEpochDuration:      5 * time.Minute,
 		HeliconTime:               time.Date(2026, time.July, 28, 15, 0, 0, 0, time.UTC),
+		IglooTime:                 UnscheduledActivationTime,
 	}
 	Default = Config{
 		ApricotPhase1Time:            InitiallyActiveTime,
@@ -83,6 +112,7 @@ var (
 		GraniteTime:                  InitiallyActiveTime,
 		GraniteEpochDuration:         30 * time.Second,
 		HeliconTime:                  InitiallyActiveTime,
+		IglooTime:                    UnscheduledActivationTime,
 	}
 
 	ErrInvalidUpgradeTimes = errors.New("invalid upgrade configuration")
@@ -107,10 +137,12 @@ type Config struct {
 	GraniteTime                  time.Time     `json:"graniteTime"`
 	GraniteEpochDuration         time.Duration `json:"graniteEpochDuration"`
 	HeliconTime                  time.Time     `json:"heliconTime"`
+	IglooTime                    time.Time     `json:"iglooTime"`
+	// When adding a new upgrade, follow new_upgrade_checklist.md.
 }
 
-func (c *Config) Validate() error {
-	upgrades := []time.Time{
+func (c *Config) times() []time.Time {
+	return []time.Time{
 		c.ApricotPhase1Time,
 		c.ApricotPhase2Time,
 		c.ApricotPhase3Time,
@@ -126,7 +158,12 @@ func (c *Config) Validate() error {
 		c.FortunaTime,
 		c.GraniteTime,
 		c.HeliconTime,
+		c.IglooTime,
 	}
+}
+
+func (c *Config) Validate() error {
+	upgrades := c.times()
 	for i := 0; i < len(upgrades)-1; i++ {
 		if upgrades[i].After(upgrades[i+1]) {
 			return fmt.Errorf("%w: upgrade %d (%s) is after upgrade %d (%s)",
@@ -201,6 +238,14 @@ func (c *Config) IsHeliconActivated(t time.Time) bool {
 	return !t.Before(c.HeliconTime)
 }
 
+func (c *Config) IsIglooActivated(t time.Time) bool {
+	return !t.Before(c.IglooTime)
+}
+
+func (c *Config) LatestTime() time.Time {
+	return c.IglooTime
+}
+
 func GetConfig(networkID uint32) Config {
 	switch networkID {
 	case constants.MainnetID:
@@ -210,4 +255,10 @@ func GetConfig(networkID uint32) Config {
 	default:
 		return Default
 	}
+}
+
+// UnixTimestamp returns t as Unix seconds, the format EVM chain configs use for
+// fork activation times.
+func UnixTimestamp(t time.Time) uint64 {
+	return uint64(t.Unix()) //#nosec G115 -- Upgrade times are after the Unix epoch
 }

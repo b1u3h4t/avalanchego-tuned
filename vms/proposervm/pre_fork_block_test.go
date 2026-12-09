@@ -22,7 +22,6 @@ import (
 	"github.com/ava-labs/avalanchego/snow/snowtest"
 	"github.com/ava-labs/avalanchego/snow/validators/validatorsmock"
 	"github.com/ava-labs/avalanchego/upgrade"
-	"github.com/ava-labs/avalanchego/upgrade/upgradetest"
 	"github.com/ava-labs/avalanchego/utils/logging"
 
 	statelessblock "github.com/ava-labs/avalanchego/vms/proposervm/block"
@@ -53,7 +52,7 @@ func TestOracle_PreForkBlkImplementsInterface(t *testing.T) {
 func TestOracle_PreForkBlkCanBuiltOnPreForkOption(t *testing.T) {
 	require := require.New(t)
 
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.NoUpgrades, 0)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.NoUpgrades, 0)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -116,7 +115,7 @@ func TestOracle_PostForkBlkCanBuiltOnPreForkOption(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(10 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -187,7 +186,7 @@ func TestBlockVerify_PreFork_ParentChecks(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(10 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -246,7 +245,7 @@ func TestBlockVerify_BlocksBuiltOnPreForkGenesis(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(10 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -353,7 +352,7 @@ func TestBlockVerify_BlocksBuiltOnPostForkGenesis(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(-1 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	proVM.Set(activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
@@ -381,11 +380,69 @@ func TestBlockVerify_BlocksBuiltOnPostForkGenesis(t *testing.T) {
 	require.ErrorIs(err, errUnexpectedBlockType)
 }
 
+func TestBlockVerify_BootstrappingPostForkChildOfPreForkParent_PChainHeightNotReached(t *testing.T) {
+	// This test ensures that when the local P-chain is behind the height referenced by a child block,
+	// the child block will still verify if the VM is in bootstrapping state.
+	// This is important because during bootstrapping, the local P-chain may not be fully synced,
+	// and replicating a child block that references a higher P-chain height is fatal to the node if the check is enforced.
+
+	require := require.New(t)
+
+	forkActivationTime := snowmantest.GenesisTimestamp // activate fork immediately, genesis is the only pre-fork block
+	coreVM, valState, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, forkActivationTime)
+	defer func() {
+		require.NoError(proVM.Shutdown(t.Context()))
+	}()
+
+	// The local P-chain is behind the height referenced by the child.
+	localPChainHeight := defaultPChainHeight
+	valState.GetCurrentHeightF = func(context.Context) (uint64, error) {
+		return localPChainHeight, nil
+	}
+
+	coreBlk := snowmantest.BuildChild(snowmantest.Genesis)
+	coreBlk.TimestampV = snowmantest.GenesisTimestamp
+	coreVM.GetBlockF = func(_ context.Context, id ids.ID) (snowman.Block, error) {
+		switch id {
+		case snowmantest.GenesisID:
+			return snowmantest.Genesis, nil
+		case coreBlk.ID():
+			return coreBlk, nil
+		default:
+			return nil, errUnknownBlock
+		}
+	}
+
+	statelessChild, err := statelessblock.BuildUnsigned(
+		snowmantest.GenesisID,
+		coreBlk.Timestamp(),
+		localPChainHeight+1, // The child references a P-chain height that is higher than the local P-chain height.
+		statelessblock.Epoch{},
+		coreBlk.Bytes(),
+	)
+	require.NoError(err)
+	child := &postForkBlock{
+		SignedBlock: statelessChild,
+		postForkCommonComponents: postForkCommonComponents{
+			vm:       proVM,
+			innerBlk: coreBlk,
+		},
+	}
+
+	// In normal operation the P-chain height check is enforced.
+	err = child.Verify(t.Context())
+	require.ErrorIs(err, errPChainHeightNotReached)
+
+	// While bootstrapping the local P-chain is not assumed to be synced.
+	require.NoError(proVM.SetState(t.Context(), snow.Bootstrapping))
+	require.NoError(child.Verify(t.Context()))
+}
+
 func TestBlockAccept_PreFork_SetsLastAcceptedBlock(t *testing.T) {
 	require := require.New(t)
 
 	// setup
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.NoUpgrades, 0)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.NoUpgrades, 0)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -436,7 +493,7 @@ func TestBlockAccept_PreFork_SetsLastAcceptedBlock(t *testing.T) {
 func TestBlockReject_PreForkBlock_InnerBlockIsRejected(t *testing.T) {
 	require := require.New(t)
 
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.NoUpgrades, 0)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.NoUpgrades, 0)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -459,7 +516,7 @@ func TestBlockVerify_ForkBlockIsOracleBlock(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(10 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -526,7 +583,7 @@ func TestBlockVerify_ForkBlockIsOracleBlockButChildrenAreSigned(t *testing.T) {
 	require := require.New(t)
 
 	activationTime := snowmantest.GenesisTimestamp.Add(10 * time.Second)
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0, activationTime)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0, activationTime)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()
@@ -651,7 +708,7 @@ func TestPreForkBlock_BuildBlockWithContext(t *testing.T) {
 func TestPreForkBlock_NonZeroEpoch(t *testing.T) {
 	require := require.New(t)
 
-	coreVM, _, proVM, _ := initTestProposerVM(t, upgradetest.Latest, 0)
+	coreVM, _, proVM, _ := initTestProposerVM(t, upgrade.Latest, 0)
 	defer func() {
 		require.NoError(proVM.Shutdown(t.Context()))
 	}()

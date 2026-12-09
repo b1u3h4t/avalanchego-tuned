@@ -8,13 +8,14 @@ submodules at tagged versions via the Go module proxy, using
 
 ## Problem
 
-The repository contains 4 Go modules with circular dependencies:
+The repository contains 5 Go modules with circular dependencies:
 
 | Module | Path |
 |--------|------|
 | Main | `github.com/ava-labs/avalanchego` |
 | Coreth | `github.com/ava-labs/avalanchego/graft/coreth` |
 | EVM | `github.com/ava-labs/avalanchego/graft/evm` |
+| Simplex | `github.com/ava-labs/avalanchego/graft/simplex` |
 | Subnet-EVM | `github.com/ava-labs/avalanchego/graft/subnet-evm` |
 
 Replace directives handle inter-module resolution for local
@@ -51,8 +52,9 @@ ignored. Only require directives matter.
 
 See [Release Procedure](../../RELEASING_README.md) for the step-by-step process.
 
-Between merge and tag, local builds continue to work because replace
-directives redirect inter-module references to local paths. Once
+The require directives on master reference the next, untagged
+version. Local builds continue to work because replace directives
+redirect inter-module references to local paths. Once
 tags are pushed, external consumers can fetch the tagged versions.
 
 For user-facing documentation on consuming these modules, see

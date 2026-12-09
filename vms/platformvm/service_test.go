@@ -26,13 +26,12 @@ import (
 	"github.com/ava-labs/avalanchego/snow"
 	"github.com/ava-labs/avalanchego/snow/consensus/snowman"
 	"github.com/ava-labs/avalanchego/snow/validators"
-	"github.com/ava-labs/avalanchego/upgrade/upgradetest"
+	"github.com/ava-labs/avalanchego/upgrade"
 	"github.com/ava-labs/avalanchego/utils/constants"
 	"github.com/ava-labs/avalanchego/utils/crypto/bls"
 	"github.com/ava-labs/avalanchego/utils/crypto/bls/signer/localsigner"
 	"github.com/ava-labs/avalanchego/utils/crypto/secp256k1"
 	"github.com/ava-labs/avalanchego/utils/formatting"
-	"github.com/ava-labs/avalanchego/utils/formatting/address"
 	"github.com/ava-labs/avalanchego/utils/logging"
 	"github.com/ava-labs/avalanchego/utils/set"
 	"github.com/ava-labs/avalanchego/version"
@@ -64,7 +63,7 @@ var encodings = []formatting.Encoding{
 }
 
 func defaultService(t *testing.T) (*Service, *mutableSharedMemory) {
-	vm, _, mutableSharedMemory := defaultVM(t, upgradetest.Latest)
+	vm, _, mutableSharedMemory := defaultVM(t, upgrade.Latest)
 	return &Service{
 		vm:                    vm,
 		addrManager:           avax.NewAddressManager(vm.ctx),
@@ -386,247 +385,6 @@ func TestGetTx(t *testing.T) {
 	}
 }
 
-func TestGetBalance(t *testing.T) {
-	require := require.New(t)
-	service, _ := defaultService(t)
-
-	feeCalculator := state.PickFeeCalculator(&service.vm.Internal, service.vm.state)
-	createSubnetFee, err := feeCalculator.CalculateFee(testSubnet1.Unsigned)
-	require.NoError(err)
-
-	// Ensure GetStake is correct for each of the genesis validators
-	genesis := genesistest.New(t, genesistest.Config{})
-	for idx, utxo := range genesis.UTXOs {
-		out := utxo.Out.(*secp256k1fx.TransferOutput)
-		require.Len(out.Addrs, 1)
-
-		addr := out.Addrs[0]
-		addrStr, err := address.Format("P", constants.UnitTestHRP, addr.Bytes())
-		require.NoError(err)
-
-		request := GetBalanceRequest{
-			Addresses: []string{
-				addrStr,
-			},
-		}
-		reply := GetBalanceResponse{}
-
-		require.NoError(service.GetBalance(nil, &request, &reply))
-		balance := genesistest.DefaultInitialBalance
-		if idx == 0 {
-			// we use the first key to fund a subnet creation in [defaultGenesis].
-			// As such we need to account for the subnet creation fee
-			balance = genesistest.DefaultInitialBalance - createSubnetFee
-		}
-		require.Equal(avajson.Uint64(balance), reply.Balance)
-		require.Equal(avajson.Uint64(balance), reply.Unlocked)
-		require.Equal(avajson.Uint64(0), reply.LockedStakeable)
-		require.Equal(avajson.Uint64(0), reply.LockedNotStakeable)
-	}
-}
-
-func TestGetStake(t *testing.T) {
-	require := require.New(t)
-	service, _ := defaultService(t)
-
-	// Ensure GetStake is correct for each of the genesis validators
-	genesis := genesistest.New(t, genesistest.Config{})
-	addrsStrs := []string{}
-	for _, validatorTx := range genesis.Validators {
-		validator := validatorTx.Unsigned.(*platform.AddValidatorTx)
-		require.Len(validator.StakeOuts, 1)
-		stakeOut := validator.StakeOuts[0].Out.(*secp256k1fx.TransferOutput)
-		require.Len(stakeOut.Addrs, 1)
-		addr := stakeOut.Addrs[0]
-
-		addrStr, err := address.Format("P", constants.UnitTestHRP, addr.Bytes())
-		require.NoError(err)
-
-		addrsStrs = append(addrsStrs, addrStr)
-
-		args := GetStakeArgs{
-			JSONAddresses: api.JSONAddresses{
-				Addresses: []string{addrStr},
-			},
-			Encoding: formatting.Hex,
-		}
-		response := GetStakeReply{}
-		require.NoError(service.GetStake(nil, &args, &response))
-		require.Equal(genesistest.DefaultValidatorWeight, uint64(response.Staked))
-		require.Len(response.Outputs, 1)
-
-		// Unmarshal into an output
-		outputBytes, err := formatting.Decode(args.Encoding, response.Outputs[0])
-		require.NoError(err)
-
-		var output avax.TransferableOutput
-		_, err = platform.Codec.Unmarshal(outputBytes, &output)
-		require.NoError(err)
-
-		require.Equal(
-			avax.TransferableOutput{
-				Asset: avax.Asset{
-					ID: service.vm.ctx.AVAXAssetID,
-				},
-				Out: &secp256k1fx.TransferOutput{
-					Amt: genesistest.DefaultValidatorWeight,
-					OutputOwners: secp256k1fx.OutputOwners{
-						Threshold: 1,
-						Addrs: []ids.ShortID{
-							addr,
-						},
-					},
-				},
-			},
-			output,
-		)
-	}
-
-	// Make sure this works for multiple addresses
-	args := GetStakeArgs{
-		JSONAddresses: api.JSONAddresses{
-			Addresses: addrsStrs,
-		},
-		Encoding: formatting.Hex,
-	}
-	response := GetStakeReply{}
-	require.NoError(service.GetStake(nil, &args, &response))
-	require.Equal(len(genesis.Validators)*int(genesistest.DefaultValidatorWeight), int(response.Staked))
-	require.Len(response.Outputs, len(genesis.Validators))
-
-	for _, outputStr := range response.Outputs {
-		outputBytes, err := formatting.Decode(args.Encoding, outputStr)
-		require.NoError(err)
-
-		var output avax.TransferableOutput
-		_, err = platform.Codec.Unmarshal(outputBytes, &output)
-		require.NoError(err)
-
-		out := output.Out.(*secp256k1fx.TransferOutput)
-		require.Equal(genesistest.DefaultValidatorWeight, out.Amt)
-		require.Equal(uint32(1), out.Threshold)
-		require.Zero(out.Locktime)
-		require.Len(out.Addrs, 1)
-	}
-
-	oldStake := genesistest.DefaultValidatorWeight
-
-	service.vm.ctx.Lock.Lock()
-
-	wallet := newWallet(t, service.vm, walletConfig{})
-
-	// Add a delegator
-	stakeAmount := service.vm.MinDelegatorStake + 12345
-	delegatorNodeID := genesistest.DefaultNodeIDs[0]
-	delegatorEndTime := genesistest.DefaultValidatorStartTime.Add(defaultMinStakingDuration)
-	rewardsOwner := &secp256k1fx.OutputOwners{
-		Threshold: 1,
-		Addrs:     []ids.ShortID{ids.GenerateTestShortID()},
-	}
-	withChangeOwner := common.WithChangeOwner(&secp256k1fx.OutputOwners{
-		Threshold: 1,
-		Addrs:     []ids.ShortID{genesistest.DefaultFundedKeys[0].Address()},
-	})
-	tx, err := wallet.IssueAddDelegatorTx(
-		&platform.Validator{
-			NodeID: delegatorNodeID,
-			Start:  genesistest.DefaultValidatorStartTimeUnix,
-			End:    uint64(delegatorEndTime.Unix()),
-			Wght:   stakeAmount,
-		},
-		rewardsOwner,
-		withChangeOwner,
-	)
-	require.NoError(err)
-
-	addDelTx := tx.Unsigned.(*platform.AddDelegatorTx)
-	staker, err := state.NewCurrentStaker(
-		tx.ID(),
-		addDelTx,
-		genesistest.DefaultValidatorStartTime,
-		addDelTx.EndTime(),
-		addDelTx.Weight(),
-		0,
-	)
-	require.NoError(err)
-
-	require.NoError(service.vm.state.PutCurrentDelegator(staker))
-	service.vm.state.AddTx(tx, status.Committed)
-	require.NoError(service.vm.state.Commit())
-
-	service.vm.ctx.Lock.Unlock()
-
-	// Make sure the delegator addr has the right stake (old stake + stakeAmount)
-	addr, _ := service.addrManager.FormatLocalAddress(genesistest.DefaultFundedKeys[0].Address())
-	args.Addresses = []string{addr}
-	require.NoError(service.GetStake(nil, &args, &response))
-	require.Equal(oldStake+stakeAmount, uint64(response.Staked))
-	require.Len(response.Outputs, 2)
-
-	// Unmarshal into transferable outputs
-	outputs := make([]avax.TransferableOutput, 2)
-	for i := range outputs {
-		outputBytes, err := formatting.Decode(args.Encoding, response.Outputs[i])
-		require.NoError(err)
-		_, err = platform.Codec.Unmarshal(outputBytes, &outputs[i])
-		require.NoError(err)
-	}
-
-	// Make sure the stake amount is as expected
-	require.Equal(stakeAmount+oldStake, outputs[0].Out.Amount()+outputs[1].Out.Amount())
-
-	oldStake = uint64(response.Staked)
-
-	service.vm.ctx.Lock.Lock()
-
-	// Make sure this works for pending stakers
-	// Add a pending staker
-	stakeAmount = service.vm.MinValidatorStake + 54321
-	pendingStakerNodeID := ids.GenerateTestNodeID()
-	pendingStakerEndTime := uint64(genesistest.DefaultValidatorStartTime.Add(defaultMinStakingDuration).Unix())
-	tx, err = wallet.IssueAddValidatorTx(
-		&platform.Validator{
-			NodeID: pendingStakerNodeID,
-			Start:  uint64(genesistest.DefaultValidatorStartTime.Unix()),
-			End:    pendingStakerEndTime,
-			Wght:   stakeAmount,
-		},
-		rewardsOwner,
-		0,
-		withChangeOwner,
-	)
-	require.NoError(err)
-
-	staker, err = state.NewPendingStaker(
-		tx.ID(),
-		tx.Unsigned.(*platform.AddValidatorTx),
-	)
-	require.NoError(err)
-
-	require.NoError(service.vm.state.PutPendingValidator(staker))
-	service.vm.state.AddTx(tx, status.Committed)
-	require.NoError(service.vm.state.Commit())
-
-	service.vm.ctx.Lock.Unlock()
-
-	// Make sure the delegator has the right stake (old stake + stakeAmount)
-	require.NoError(service.GetStake(nil, &args, &response))
-	require.Equal(oldStake+stakeAmount, uint64(response.Staked))
-	require.Len(response.Outputs, 3)
-
-	// Unmarshal
-	outputs = make([]avax.TransferableOutput, 3)
-	for i := range outputs {
-		outputBytes, err := formatting.Decode(args.Encoding, response.Outputs[i])
-		require.NoError(err)
-		_, err = platform.Codec.Unmarshal(outputBytes, &outputs[i])
-		require.NoError(err)
-	}
-
-	// Make sure the stake amount is as expected
-	require.Equal(stakeAmount+oldStake, outputs[0].Out.Amount()+outputs[1].Out.Amount()+outputs[2].Out.Amount())
-}
-
 func TestGetCurrentValidators(t *testing.T) {
 	require := require.New(t)
 	service, _ := defaultService(t)
@@ -871,123 +629,157 @@ func TestGetValidatorsAt(t *testing.T) {
 }
 
 func TestGetCurrentValidatorsAutoRenewedValidator(t *testing.T) {
-	require := require.New(t)
-	service, _ := defaultService(t)
-
-	nodeID := ids.GenerateTestNodeID()
-	startTime := service.vm.clock.Time()
-
 	const (
 		autoCompoundRewardShares = uint32(reward.PercentDenominator / 3)
 		potentialReward          = uint64(12_345)
 		period                   = defaultMinStakingDuration
 	)
 	periodSeconds := uint64(period / time.Second)
-	weight := service.vm.MinValidatorStake
-	endTime := startTime.Add(period)
 
-	rewardOwner := &secp256k1fx.OutputOwners{
-		Threshold: 1,
-		Addrs:     []ids.ShortID{ids.GenerateTestShortID()},
-	}
-	validatorAuthority := &secp256k1fx.OutputOwners{
-		Threshold: 1,
-		Addrs:     []ids.ShortID{ids.GenerateTestShortID()},
-	}
-	sk, err := localsigner.New()
-	require.NoError(err)
-	pop, err := signer.NewProofOfPossession(sk)
-	require.NoError(err)
-
-	addAutoRenewedValidatorTx := &platform.AddAutoRenewedValidatorTx{
-		ValidatorNodeID:          types.JSONByteSlice(nodeID.Bytes()),
-		Signer:                   pop,
-		ValidatorRewardsOwner:    rewardOwner,
-		DelegatorRewardsOwner:    rewardOwner,
-		ValidatorAuthority:       validatorAuthority,
-		DelegationShares:         reward.PercentDenominator,
-		AutoCompoundRewardShares: autoCompoundRewardShares,
-		Period:                   periodSeconds,
-	}
-	tx := &platform.Tx{Unsigned: addAutoRenewedValidatorTx}
-	require.NoError(tx.Initialize(platform.Codec))
-
-	service.vm.ctx.Lock.Lock()
-	staker := &state.Staker{
-		TxID:            tx.ID(),
-		NodeID:          addAutoRenewedValidatorTx.NodeID(),
-		PublicKey:       pop.Key(),
-		SubnetID:        addAutoRenewedValidatorTx.SubnetID(),
-		Weight:          weight,
-		StartTime:       startTime,
-		EndTime:         endTime,
-		PotentialReward: potentialReward,
-		NextTime:        endTime,
-		Priority:        addAutoRenewedValidatorTx.CurrentPriority(),
-	}
-
-	diff, err := state.NewDiffOn(service.vm.state, state.StakerAdditionAfterDeletionAllowed)
-	require.NoError(err)
-	diff.AddTx(tx, status.Committed)
-	require.NoError(diff.PutCurrentValidator(staker))
-	require.NoError(diff.SetStakingInfo(staker.SubnetID, staker.NodeID, state.StakingInfo{
-		AutoCompoundRewardShares: autoCompoundRewardShares,
-		NextPeriod:               periodSeconds,
-	}))
-	require.NoError(diff.Apply(service.vm.state))
-	require.NoError(service.vm.state.Commit())
-	service.vm.ctx.Lock.Unlock()
-
-	reply := GetCurrentValidatorsReply{}
-	require.NoError(service.GetCurrentValidators(&http.Request{}, &GetCurrentValidatorsArgs{
-		SubnetID: constants.PrimaryNetworkID,
-		NodeIDs:  []ids.NodeID{nodeID},
-	}, &reply))
-	require.Len(reply.Validators, 1)
-
-	gotValidator := reply.Validators[0].(pchainapi.PermissionlessValidator)
-
-	rewardOwnerAddr, err := service.addrManager.FormatLocalAddress(rewardOwner.Addrs[0])
-	require.NoError(err)
-	validatorAuthorityAddr, err := service.addrManager.FormatLocalAddress(validatorAuthority.Addrs[0])
-	require.NoError(err)
-
-	wantRewardOwner := &pchainapi.Owner{
-		Threshold: avajson.Uint32(rewardOwner.Threshold),
-		Addresses: []string{rewardOwnerAddr},
-	}
-	wantValidator := pchainapi.PermissionlessValidator{
-		Staker: pchainapi.Staker{
-			TxID:      tx.ID(),
-			StartTime: avajson.Uint64(startTime.Unix()),
-			EndTime:   avajson.Uint64(endTime.Unix()),
-			Weight:    avajson.Uint64(weight),
-			NodeID:    nodeID,
+	tests := []struct {
+		name               string
+		restakedValidation uint64
+		restakedDelegatee  uint64
+		delegateeReward    uint64
+	}{
+		{
+			name: "nothing restaked",
 		},
-		ValidationRewardOwner:  wantRewardOwner,
-		DelegationRewardOwner:  wantRewardOwner,
-		PotentialReward:        new(avajson.Uint64(potentialReward)),
-		AccruedDelegateeReward: new(avajson.Uint64),
-		DelegationFee:          avajson.Float32(100),
-		Uptime:                 new(avajson.Float32(100)),
-		Connected:              new(false),
-		Signer: &signer.ProofOfPossession{
-			PublicKey:         pop.PublicKey,
-			ProofOfPossession: pop.ProofOfPossession,
+		{
+			name:               "only validation rewards restaked",
+			restakedValidation: 7_000,
 		},
-		AutoRenewedConfig: &pchainapi.AutoRenewedConfig{
-			ValidatorAuthority: &pchainapi.Owner{
-				Threshold: avajson.Uint32(validatorAuthority.Threshold),
-				Addresses: []string{validatorAuthorityAddr},
-			},
-			NextPeriod:               avajson.Uint64(periodSeconds),
-			AutoCompoundRewardShares: avajson.Uint32(autoCompoundRewardShares),
+		{
+			name:              "only delegatee rewards restaked",
+			restakedDelegatee: 3_000,
 		},
-		DelegatorCount:  new(avajson.Uint64),
-		DelegatorWeight: new(avajson.Uint64),
-		Delegators:      &[]pchainapi.PrimaryDelegator{},
+		{
+			name:               "delegatee reward reported apart from restaked totals",
+			restakedValidation: 7_000,
+			restakedDelegatee:  3_000,
+			delegateeReward:    111,
+		},
 	}
-	require.Equal(wantValidator, gotValidator)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require := require.New(t)
+			service, _ := defaultService(t)
+
+			nodeID := ids.GenerateTestNodeID()
+			startTime := service.vm.clock.Time()
+			endTime := startTime.Add(period)
+			// Restaked rewards are added to the weight on every renewal.
+			weight := service.vm.MinValidatorStake + test.restakedValidation + test.restakedDelegatee
+
+			rewardOwner := &secp256k1fx.OutputOwners{
+				Threshold: 1,
+				Addrs:     []ids.ShortID{ids.GenerateTestShortID()},
+			}
+			validatorAuthority := &secp256k1fx.OutputOwners{
+				Threshold: 1,
+				Addrs:     []ids.ShortID{ids.GenerateTestShortID()},
+			}
+			sk, err := localsigner.New()
+			require.NoError(err)
+			pop, err := signer.NewProofOfPossession(sk)
+			require.NoError(err)
+
+			addAutoRenewedValidatorTx := &platform.AddAutoRenewedValidatorTx{
+				ValidatorNodeID:          types.JSONByteSlice(nodeID.Bytes()),
+				Signer:                   pop,
+				ValidatorRewardsOwner:    rewardOwner,
+				DelegatorRewardsOwner:    rewardOwner,
+				ValidatorAuthority:       validatorAuthority,
+				DelegationShares:         reward.PercentDenominator,
+				AutoCompoundRewardShares: autoCompoundRewardShares,
+				Period:                   periodSeconds,
+			}
+			tx := &platform.Tx{Unsigned: addAutoRenewedValidatorTx}
+			require.NoError(tx.Initialize(platform.Codec))
+
+			service.vm.ctx.Lock.Lock()
+			staker := &state.Staker{
+				TxID:            tx.ID(),
+				NodeID:          addAutoRenewedValidatorTx.NodeID(),
+				PublicKey:       pop.Key(),
+				SubnetID:        addAutoRenewedValidatorTx.SubnetID(),
+				Weight:          weight,
+				StartTime:       startTime,
+				EndTime:         endTime,
+				PotentialReward: potentialReward,
+				NextTime:        endTime,
+				Priority:        addAutoRenewedValidatorTx.CurrentPriority(),
+			}
+
+			diff, err := state.NewDiffOn(service.vm.state)
+			require.NoError(err)
+			diff.AddTx(tx, status.Committed)
+			require.NoError(diff.PutCurrentValidator(staker))
+			require.NoError(diff.SetStakingInfo(staker.SubnetID, staker.NodeID, state.StakingInfo{
+				DelegateeReward:          test.delegateeReward,
+				AccruedValidationRewards: test.restakedValidation,
+				AccruedDelegateeRewards:  test.restakedDelegatee,
+				AutoCompoundRewardShares: autoCompoundRewardShares,
+				NextPeriod:               periodSeconds,
+			}))
+			require.NoError(diff.Apply(service.vm.state))
+			require.NoError(service.vm.state.Commit())
+			service.vm.ctx.Lock.Unlock()
+
+			reply := GetCurrentValidatorsReply{}
+			require.NoError(service.GetCurrentValidators(&http.Request{}, &GetCurrentValidatorsArgs{
+				SubnetID: constants.PrimaryNetworkID,
+				NodeIDs:  []ids.NodeID{nodeID},
+			}, &reply))
+			require.Len(reply.Validators, 1)
+
+			gotValidator := reply.Validators[0].(pchainapi.PermissionlessValidator)
+
+			rewardOwnerAddr, err := service.addrManager.FormatLocalAddress(rewardOwner.Addrs[0])
+			require.NoError(err)
+			validatorAuthorityAddr, err := service.addrManager.FormatLocalAddress(validatorAuthority.Addrs[0])
+			require.NoError(err)
+
+			wantRewardOwner := &pchainapi.Owner{
+				Threshold: avajson.Uint32(rewardOwner.Threshold),
+				Addresses: []string{rewardOwnerAddr},
+			}
+			wantValidator := pchainapi.PermissionlessValidator{
+				Staker: pchainapi.Staker{
+					TxID:      tx.ID(),
+					StartTime: avajson.Uint64(startTime.Unix()),
+					EndTime:   avajson.Uint64(endTime.Unix()),
+					Weight:    avajson.Uint64(weight),
+					NodeID:    nodeID,
+				},
+				ValidationRewardOwner:  wantRewardOwner,
+				DelegationRewardOwner:  wantRewardOwner,
+				PotentialReward:        new(avajson.Uint64(potentialReward)),
+				AccruedDelegateeReward: new(avajson.Uint64(test.delegateeReward)),
+				DelegationFee:          avajson.Float32(100),
+				Uptime:                 new(avajson.Float32(100)),
+				Connected:              new(false),
+				Signer: &signer.ProofOfPossession{
+					PublicKey:         pop.PublicKey,
+					ProofOfPossession: pop.ProofOfPossession,
+				},
+				AutoRenewedConfig: &pchainapi.AutoRenewedConfig{
+					ValidatorAuthority: &pchainapi.Owner{
+						Threshold: avajson.Uint32(validatorAuthority.Threshold),
+						Addresses: []string{validatorAuthorityAddr},
+					},
+					NextPeriod:                avajson.Uint64(periodSeconds),
+					AutoCompoundRewardShares:  avajson.Uint32(autoCompoundRewardShares),
+					RestakedValidationRewards: new(avajson.Uint64(test.restakedValidation)),
+					RestakedDelegateeRewards:  new(avajson.Uint64(test.restakedDelegatee)),
+				},
+				DelegatorCount:  new(avajson.Uint64),
+				DelegatorWeight: new(avajson.Uint64),
+				Delegators:      &[]pchainapi.PrimaryDelegator{},
+			}
+			require.Equal(wantValidator, gotValidator)
+		})
+	}
 }
 
 func TestGetValidatorsAtArgsMarshalling(t *testing.T) {

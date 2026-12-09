@@ -12,9 +12,6 @@ go_library(
     deps = [
         "//api/info",
         "//codec",
-        "//graft/coreth/ethclient",
-        "//graft/coreth/plugin/evm/atomic",
-        "//graft/coreth/plugin/evm/client",
         "//ids",
         "//utils/constants",
         "//utils/crypto/keychain",
@@ -22,6 +19,8 @@ go_library(
         "//utils/set",
         "//vms/avm",
         "//vms/components/avax",
+        "//vms/evm/evmclient",
+        "//vms/evm/imp/cchain",
         "//vms/platformvm",
         "//vms/platformvm/platform",
         "//wallet/chain/c",
