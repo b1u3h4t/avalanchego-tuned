@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - platform_name: linux-amd64
-            runner: self-hosted
+            runner: avalanche
             run_race_shuffle_unit_tests: true
     uses: ./.github/workflows/go-ci.yml
     with:

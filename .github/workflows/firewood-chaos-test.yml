@@ -40,7 +40,7 @@ on:
 
 jobs:
   define-matrix:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     outputs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
     steps:
@@ -79,7 +79,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.define-matrix.outputs.matrix) }}
     timeout-minutes: ${{ matrix.timeout-minutes || 60 }}
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     defaults:
       run:
         shell: nix develop --command bash -x {0}

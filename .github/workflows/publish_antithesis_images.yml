@@ -18,7 +18,7 @@ env:
 
 jobs:
   antithesis:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5

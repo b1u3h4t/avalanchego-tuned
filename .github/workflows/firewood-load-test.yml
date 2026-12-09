@@ -8,7 +8,7 @@ on:
 
 jobs:
   firewood-load-test:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     container:
       image: ghcr.io/actions/actions-runner:2.325.0
     steps:

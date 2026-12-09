@@ -29,7 +29,7 @@ jobs:
     uses: ./.github/workflows/bazel-ci.yml
     with:
       platform_name: linux-amd64
-      runner: self-hosted
+      runner: avalanche
       run_race_shuffle_unit_tests: false
     secrets: inherit
 
@@ -39,5 +39,5 @@ jobs:
     uses: ./.github/workflows/bazel-ci-smoke.yml
     with:
       platform_name: linux-amd64
-      runner: self-hosted
+      runner: avalanche
     secrets: inherit

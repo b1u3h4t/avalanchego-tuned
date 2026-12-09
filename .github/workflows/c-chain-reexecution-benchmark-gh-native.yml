@@ -42,7 +42,7 @@ on:
 
 jobs:
   define-matrix:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     outputs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
       has-aws-role: ${{ steps.check-aws-role.outputs.available }}

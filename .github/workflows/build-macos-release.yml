@@ -21,7 +21,7 @@ jobs:
     # security updates to maximize the chance that shipped binaries remain usable
     # on older supported macOS versions. CI validation can track newer macOS
     # releases independently.
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     permissions:
       id-token: write
       contents: read

@@ -25,7 +25,7 @@ on:
 jobs:
   analyze:
     name: Analyze
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, avalanche]
     permissions:
       actions: read
       contents: read
