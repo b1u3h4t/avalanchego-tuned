@@ -6,7 +6,7 @@ jobs:
   stale:
     runs-on: [self-hosted, avalanche]
     steps:
-      - uses: actions/stale@v10
+      - uses: actions/stale@v11
         with:
           # Overall configuration
           operations-per-run: 100

@@ -15,7 +15,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
         with:
           # run-docker-with-disk-space restores the module cache itself; restoring it twice floods the log with tar errors.

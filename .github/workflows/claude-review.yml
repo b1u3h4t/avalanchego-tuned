@@ -15,7 +15,7 @@ jobs:
       pull-requests: write # Required for Claude to post PR comments and inline review feedback
     steps:
       - name: Checkout trusted prompt from master
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: master
           sparse-checkout: agents/pr-review.md
@@ -30,12 +30,12 @@ jobs:
             cat trusted-prompt/agents/pr-review.md
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Needed to fetch the PR head commit since we are using pull_request_target
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
-      - uses: anthropics/claude-code-action@1298632ce7736903d02a1435002705aa2a594a6c # v1
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

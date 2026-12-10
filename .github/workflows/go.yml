@@ -10,20 +10,20 @@ jobs:
   setup-cache-darwin-arm64:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-workflow-cache-producer
 
   setup-cache-linux-amd64:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-workflow-cache-producer
 
   build-antithesis-images-avalanchego:
     needs: setup-cache-linux-amd64
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build for avalanchego test setup
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -35,7 +35,7 @@ jobs:
     # in 20+ minute runtime, slowing down every PR and merge queue CI run.
     runs-on: ubuntu-24.04-amd64-4-core
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build for subnet-evm test setup
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -45,7 +45,7 @@ jobs:
     needs: setup-cache-linux-amd64
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -58,7 +58,7 @@ jobs:
     needs: setup-cache-linux-amd64
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check image build
         uses: ./.github/actions/run-docker-with-disk-space
         with:
@@ -75,7 +75,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The dev shell provides the generators and restores the Go module cache.
       - uses: ./.github/actions/install-nix
 
@@ -114,7 +114,7 @@ jobs:
       - id: links
         name: Check links
         continue-on-error: true
-        uses: umbrelladocs/action-linkspector@de84085e0f51452a470558693d7d308fbb2fa261 # v1.2.5
+        uses: umbrelladocs/action-linkspector@568ec8d29fa92b31fd9ea5381e155c51e922af83 # v1.5.5
         with:
           fail_level: any
 
@@ -158,7 +158,7 @@ jobs:
         # a beefier runner is required.
         os: [ubuntu-24.04-amd64-4-core]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Run e2e tests
         uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
@@ -181,7 +181,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-disk-space
         with:
           diagnostic-groups: docker
@@ -202,7 +202,7 @@ jobs:
     needs: setup-cache-linux-amd64
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/run-monitored-tmpnet-cmd
         with:
           run: ./scripts/run_task.sh test-e2e-kube-ci
@@ -222,7 +222,7 @@ jobs:
     needs: setup-cache-linux-amd64
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - name: test-fuzz
         shell: bash
@@ -235,7 +235,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Bazel is required by lint-all-ci since it runs check-go-mod-tidy, which
       # invokes `bazelisk mod tidy`. Since preparation of Bazel dependencies may
       # involve downloading Go modules, it needs to happen before install-nix disables
@@ -256,7 +256,7 @@ jobs:
         shell: nix develop --command bash -x {0}
         working-directory: ./graft/coreth
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - name: Run all lint checks
         run: ./scripts/run_task.sh lint-all-ci
@@ -270,7 +270,7 @@ jobs:
       run:
         working-directory: ./graft/evm
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-for-project
       - name: Run all lint checks
         run: ../../scripts/run_task.sh lint-all-ci
@@ -285,7 +285,7 @@ jobs:
         shell: nix develop --command bash -x {0}
         working-directory: ./graft/subnet-evm
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/install-nix
       - name: Run all lint checks
         run: ./scripts/run_task.sh lint-all-ci
@@ -297,7 +297,7 @@ jobs:
   #   name: Run load test on kind cluster
   #   runs-on: ubuntu-24.04
   #   steps:
-  #     - uses: actions/checkout@v5
+  #     - uses: actions/checkout@v7
   #     - uses: ./.github/actions/run-monitored-tmpnet-cmd
   #       with:
   #         run: ./scripts/run_task.sh test-load-kube-kind-ci
@@ -319,7 +319,7 @@ jobs:
       run:
         shell: nix develop --command bash -x {0}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/ensure-disk-space
         with:
           diagnostic-groups: docker
