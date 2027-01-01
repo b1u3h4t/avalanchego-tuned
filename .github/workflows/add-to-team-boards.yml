@@ -57,7 +57,7 @@ jobs:
 
       - name: Add to avalanchego board
         if: steps.membership.outputs.avalanchego == 'true'
-        uses: actions/add-to-project@c72aa8a049bbbc4f43d194edd1a14245f8f43abf # unreleased fix for actions/add-to-project#389
+        uses: actions/add-to-project@48d40730c67138c27ba05c62c0417eceec7ef727 # unreleased fix for actions/add-to-project#389
         with:
           project-url: https://github.com/orgs/ava-labs/projects/23
           github-token: ${{ steps.token.outputs.token }}
@@ -72,7 +72,7 @@ jobs:
 
       - name: Add to EVM Team Board
         if: steps.membership.outputs.evm == 'true'
-        uses: actions/add-to-project@c72aa8a049bbbc4f43d194edd1a14245f8f43abf # unreleased fix for actions/add-to-project#389
+        uses: actions/add-to-project@48d40730c67138c27ba05c62c0417eceec7ef727 # unreleased fix for actions/add-to-project#389
         with:
           project-url: https://github.com/orgs/ava-labs/projects/36
           github-token: ${{ steps.token.outputs.token }}
